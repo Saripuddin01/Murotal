@@ -1,882 +1,662 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Murottal Studio Pro</title>
-    <link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Lateef&family=Scheherazade+New&family=Tajawal:wght@300;400;500;700&family=Roboto:wght@400;500&family=Montserrat:wght@400;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --gold: #c9a84c; --gold-light: #f0d080; --gold-dim: rgba(201,168,76,0.15);
-            --surface: #0d1117; --surface2: #161b22; --surface3: #21262d;
-            --border: rgba(255,255,255,0.07); --border-gold: rgba(201,168,76,0.25);
-            --text: #e6edf3; --text-muted: #7d8590;
-            --green: #3fb950; --green-dim: rgba(63,185,80,0.15);
-            --red: #f85149; --red-dim: rgba(248,81,73,0.15);
-            --r: 8px; --rs: 5px;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body, html {
-            height: 100dvh; 
-            width: 100vw; overflow: hidden;
-            background: var(--surface); color: var(--text);
-            font-family: 'Inter', 'Tajawal', sans-serif;
-            display: flex; flex-direction: column;
-        }
-
-        /* HEADER */
-        #header {
-            flex-shrink: 0; display: flex; align-items: center; justify-content: space-between;
-            padding: 7px 16px; background: var(--surface2); border-bottom: 1px solid var(--border);
-        }
-        .logo { font-family: 'Amiri', serif; font-size: 16px; color: var(--gold); display: flex; align-items: center; gap: 8px; }
-        .logo small { font-family: 'Inter', sans-serif; font-size: 9px; color: var(--text-muted); letter-spacing: 2px; text-transform: uppercase; }
-        .badge { background: var(--gold-dim); border: 1px solid var(--border-gold); border-radius: 20px; padding: 2px 10px; font-size: 10px; color: var(--gold); letter-spacing: 1px; }
-
-        /* PREVIEW */
-        #top-preview {
-            flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
-            padding: 8px; background: #060a0f; overflow: hidden;
-        }
-        #preview-wrap {
-            border: 1px solid var(--border-gold); border-radius: var(--r); overflow: hidden;
-            background: #000; box-shadow: 0 0 0 1px rgba(0,0,0,.5), 0 16px 48px rgba(0,0,0,.9);
-        }
-        #preview-wrap.landscape { width: 100%; max-width: 660px; aspect-ratio: 16/9; }
-        #preview-wrap.portrait  { height: 100%; max-height: 440px; aspect-ratio: 9/16; }
-        #render-canvas { width: 100%; height: 100%; display: block; }
-
-        /* PANEL */
-        #panel { flex: 0 0 48vh; overflow-y: auto; background: var(--surface2); border-top: 1px solid var(--border); }
-        #panel::-webkit-scrollbar { width: 4px; }
-        #panel::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.2); border-radius: 2px; }
-
-        /* SECTION */
-        .sec { border-bottom: 1px solid var(--border); }
-        .sec-hd {
-            display: flex; align-items: center; gap: 8px; padding: 10px 16px;
-            cursor: pointer; user-select: none; background: var(--surface2);
-        }
-        .sec-hd:hover { background: rgba(255,255,255,0.02); }
-        .sec-num {
-            width: 20px; height: 20px; border-radius: 50%;
-            background: var(--gold-dim); border: 1px solid var(--border-gold);
-            display: flex; align-items: center; justify-content: center;
-            font-size: 10px; color: var(--gold); font-weight: 700; flex-shrink: 0;
-        }
-        .sec-title { font-size: 11px; color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 2px; flex: 1; }
-        .sec-arrow { font-size: 10px; color: var(--text-muted); transition: transform .2s; }
-        .sec-body { padding: 0 16px 12px; display: flex; flex-direction: column; gap: 8px; }
-        .sec.collapsed .sec-body { display: none; }
-        .sec.collapsed .sec-arrow { transform: rotate(-90deg); }
-
-        /* FORMS */
-        .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .field { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
-        .lbl { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; }
-
-        select, input[type=number], input[type=text] {
-            padding: 6px 8px; border-radius: var(--rs);
-            border: 1px solid var(--border); background: var(--surface3);
-            color: var(--text); font-size: 12px; outline: none; font-family: inherit;
-            width: 100%; transition: border-color .15s;
-        }
-        select:focus, input:focus { border-color: var(--border-gold); }
-        input[type=number] { width: auto; }
-        input[type=range] { flex: 1; min-width: 50px; accent-color: var(--gold); cursor: pointer; }
-        input[type=color] {
-            width: 28px; height: 26px; padding: 0; cursor: pointer;
-            border-radius: var(--rs); border: 1px solid var(--border); background: var(--surface3);
-        }
-        input[type=checkbox] { accent-color: var(--gold); width: 13px; height: 13px; cursor: pointer; }
-        .range-val { font-size: 11px; color: var(--gold-light); min-width: 30px; text-align: right; }
-
-        /* BUTTONS */
-        .btn {
-            padding: 6px 12px; border-radius: var(--rs); border: 1px solid; cursor: pointer;
-            font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .5px;
-            transition: all .15s; white-space: nowrap; font-family: inherit;
-            display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
-        }
-        .btn:disabled { opacity: .35; cursor: not-allowed; }
-        .btn-gold  { background: var(--gold-dim);  border-color: rgba(201,168,76,.4); color: var(--gold); }
-        .btn-gold:hover:not(:disabled) { background: rgba(201,168,76,.25); }
-        .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-muted); }
-        .btn-ghost:hover:not(:disabled) { border-color: rgba(255,255,255,.2); color: var(--text); }
-        .btn-green { background: var(--green-dim); border-color: rgba(63,185,80,.4); color: var(--green); }
-        .btn-green:hover:not(:disabled) { background: rgba(63,185,80,.25); }
-        .btn-red   { background: var(--red-dim);   border-color: rgba(248,81,73,.4);  color: var(--red); }
-        .btn-red:hover:not(:disabled)   { background: rgba(248,81,73,.25); }
-        .btn-red.recording { background: rgba(220,40,40,.35); color: #fff; animation: pulseRed 1s infinite; }
-        @keyframes pulseRed { 0%,100%{box-shadow:0 0 0 0 rgba(255,60,60,.4)} 50%{box-shadow:0 0 0 5px rgba(255,60,60,0)} }
-
-        /* SEG TOGGLE */
-        .seg { display: flex; border: 1px solid var(--border); border-radius: var(--rs); overflow: hidden; background: var(--surface3); }
-        .seg-btn { padding: 5px 10px; font-size: 11px; cursor: pointer; border: none; background: transparent; color: var(--text-muted); font-family: inherit; font-weight: 500; transition: all .15s; white-space: nowrap; }
-        .seg-btn.active { background: var(--gold-dim); color: var(--gold); font-weight: 700; }
-
-        /* BG PRESETS */
-        .preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; }
-        .preset-card {
-            position: relative; border-radius: var(--rs); overflow: hidden;
-            cursor: pointer; aspect-ratio: 16/9; border: 1.5px solid var(--border); transition: all .2s;
-        }
-        .preset-card:hover { border-color: var(--gold); transform: scale(1.04); }
-        .preset-card.active-preset { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(201,168,76,.4); }
-        .preset-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .preset-card .plbl {
-            position: absolute; bottom: 0; left: 0; right: 0;
-            background: linear-gradient(to top, rgba(0,0,0,.85), transparent);
-            padding: 10px 4px 3px; font-size: 9px; color: #fff; text-align: center; font-weight: 500;
-        }
-
-        /* THUMBS */
-        #img-thumbs { display: flex; flex-wrap: wrap; gap: 5px; }
-        .thumb {
-            position: relative; width: 50px; height: 30px; border-radius: 4px;
-            overflow: hidden; cursor: pointer; border: 2px solid var(--border); transition: border-color .2s;
-        }
-        .thumb:hover, .thumb.active { border-color: var(--gold); }
-        .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-        .thumb-x {
-            position: absolute; top: -2px; right: -2px; width: 14px; height: 14px;
-            background: var(--red); border-radius: 50%; display: none;
-            align-items: center; justify-content: center; font-size: 9px; color: #fff; font-weight: bold;
-        }
-        .thumb:hover .thumb-x { display: flex; }
-
-        /* FONT CARD */
-        .fc { background: var(--surface3); border: 1px solid var(--border); border-radius: var(--rs); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
-        .fc.ar { border-left: 2px solid var(--gold); }
-        .fc.tr { border-left: 2px solid rgba(100,200,255,.5); }
-        .fc-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; }
-        .fc.ar .fc-title { color: var(--gold); }
-        .fc.tr .fc-title { color: rgba(100,200,255,.8); }
-
-        /* TIP */
-        .tip { font-size: 10px; color: var(--text-muted); line-height: 1.5; padding: 6px 10px; background: var(--surface); border-radius: var(--rs); border: 1px solid var(--border); }
-        .tip b { color: var(--gold-light); }
-
-        /* CHECKBOX LABEL */
-        .ck { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text-muted); cursor: pointer; user-select: none; }
-        .ck:hover { color: var(--text); }
-
-        /* ── AUDIO BAR ── */
-        #audio-bar {
-            flex-shrink: 0; background: var(--surface); border-top: 1px solid var(--border);
-            padding: 10px 14px 16px;
-            display: flex; flex-direction: column; gap: 10px;
-        }
-        #audio-row1 { display: flex; align-items: center; gap: 8px; }
-        
-        audio { flex: 1; min-width: 0; height: 44px; border-radius: 4px; outline: none; }
-        
-        #rec-dot { display: none; align-items: center; gap: 5px; font-size: 10px; color: var(--red); letter-spacing: 1px; flex-shrink: 0; }
-        #rec-dot.on { display: flex; }
-        #rec-dot .dot { width: 7px; height: 7px; background: var(--red); border-radius: 50%; animation: blink 1s infinite; }
-        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
-
-        #audio-row2 { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden; }
-        #audio-row2 .btns { display: flex; gap: 6px; flex-shrink: 0; }
-        #status { font-size: 11px; color: var(--text-muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-        #status.ok { color: var(--green); }
-        #status.err { color: var(--red); }
-        #status.warn { color: #e3b341; }
-        #prog-wrap { height: 2px; background: var(--border); border-radius: 2px; display: none; margin-top: -4px; }
-        #prog-wrap.on { display: block; }
-        #prog-fill { height: 100%; background: var(--gold); border-radius: 2px; transition: width .3s; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Murottal Studio Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Amiri:wght@400;700&family=Lateef&family=Scheherazade+New&family=Tajawal:wght@300;400;500;700&family=Roboto:wght@400;500&family=Montserrat:wght@400;600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#c9a84c;--gold-light:#f0d080;--gold-dim:rgba(201,168,76,.15);--surface:#0d1117;--surface2:#161b22;--surface3:#21262d;--border:rgba(255,255,255,.07);--border-gold:rgba(201,168,76,.25);--text:#e6edf3;--text-muted:#8b949e;--green:#3fb950;--red:#f85149;--rs:5px}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100dvh;width:100%;overflow:hidden;background:var(--surface);color:var(--text);font-family:'Inter','Tajawal',sans-serif;display:flex;flex-direction:column}
+#header{flex-shrink:0;padding:8px 16px;background:var(--surface2);border-bottom:1px solid var(--border);font-family:'Amiri',serif;font-size:16px;color:var(--gold)}
+#top-preview{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:8px;background:#060a0f;overflow:hidden}
+#preview-wrap{border:1px solid var(--border-gold);border-radius:8px;overflow:hidden;background:#000}
+#preview-wrap.landscape{width:100%;max-width:660px;max-height:100%;aspect-ratio:16/9}
+#preview-wrap.portrait{height:100%;max-height:440px;aspect-ratio:9/16}
+#render-canvas{width:100%;height:100%;display:block;object-fit:contain}
+#panel{flex:0 0 48vh;overflow-y:auto;background:var(--surface2);border-top:1px solid var(--border)}
+.sec{border-bottom:1px solid var(--border)}
+.sec-hd{display:flex;align-items:center;gap:8px;padding:12px 16px;cursor:pointer;user-select:none}
+.sec-num{width:20px;height:20px;border-radius:50%;background:var(--gold-dim);border:1px solid var(--border-gold);display:flex;align-items:center;justify-content:center;font-size:10px;color:var(--gold);font-weight:700}
+.sec-title{font-size:11px;color:var(--gold);font-weight:600;text-transform:uppercase;letter-spacing:2px;flex:1}
+.sec-arrow{font-size:10px;color:var(--text-muted);transition:transform .2s}
+.sec-body{padding:0 16px 12px;display:flex;flex-direction:column;gap:8px}
+.sec.collapsed .sec-body{display:none}
+.sec.collapsed .sec-arrow{transform:rotate(-90deg)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.field{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.lbl{font-size:10px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase;white-space:nowrap}
+select,input[type=number],input[type=text]{width:100%;min-height:40px;padding:6px 8px;border-radius:var(--rs);border:1px solid var(--border);background:var(--surface3);color:var(--text);font:inherit;font-size:13px;outline:none}
+select:focus,input:focus{border-color:var(--gold)}
+input[type=range]{flex:1;min-width:60px;accent-color:var(--gold)}
+input[type=color]{width:40px;height:40px;border:1px solid var(--border);border-radius:var(--rs);background:var(--surface3)}
+.range-val{font-size:11px;color:var(--gold-light);min-width:30px;text-align:right}
+.btn{min-height:40px;padding:6px 12px;border-radius:var(--rs);border:1px solid;cursor:pointer;font:600 11px 'Inter',sans-serif;text-transform:uppercase;white-space:nowrap;flex-shrink:0}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn-gold{background:var(--gold-dim);border-color:rgba(201,168,76,.4);color:var(--gold)}
+.btn-ghost{background:transparent;border-color:var(--border);color:var(--text)}
+.btn-green{background:rgba(63,185,80,.15);border-color:rgba(63,185,80,.4);color:var(--green)}
+.btn-red{background:rgba(248,81,73,.15);border-color:rgba(248,81,73,.4);color:var(--red)}
+.btn-red.recording{background:rgba(220,40,40,.4);color:#fff}
+.seg{display:flex;border:1px solid var(--border);border-radius:var(--rs);overflow:hidden;background:var(--surface3)}
+.seg-btn{min-height:38px;padding:5px 10px;font:500 11px 'Inter',sans-serif;cursor:pointer;border:none;background:transparent;color:var(--text-muted)}
+.seg-btn.active{background:var(--gold-dim);color:var(--gold);font-weight:700}
+.preset-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(86px,1fr));gap:6px}
+.preset-card{position:relative;border-radius:var(--rs);overflow:hidden;cursor:pointer;aspect-ratio:16/9;border:1.5px solid var(--border)}
+.preset-card.active-preset{border-color:var(--gold);box-shadow:0 0 0 2px rgba(201,168,76,.4)}
+.preset-card img{width:100%;height:100%;object-fit:cover;display:block}
+.plbl{position:absolute;bottom:0;left:0;right:0;background:linear-gradient(to top,rgba(0,0,0,.85),transparent);padding:10px 4px 3px;font-size:9px;text-align:center;white-space:nowrap;overflow:hidden}
+#img-thumbs{display:flex;flex-wrap:wrap;gap:8px}
+.thumb{position:relative;width:60px;height:38px;cursor:pointer;border:2px solid var(--border);border-radius:4px}
+.thumb.active{border-color:var(--gold)}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb-x{position:absolute;top:-7px;right:-7px;width:20px;height:20px;background:var(--red);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff}
+.fc{background:var(--surface3);border:1px solid var(--border);border-left:2px solid var(--gold);border-radius:var(--rs);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.fc-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;color:var(--gold)}
+.tip{font-size:11px;color:var(--text-muted);line-height:1.5;padding:6px 10px;background:var(--surface);border-radius:var(--rs)}
+#audio-bar{flex-shrink:0;background:var(--surface);border-top:1px solid var(--border);padding:10px 14px 14px;display:flex;flex-direction:column;gap:8px}
+.bar-row{display:flex;align-items:center;gap:8px}
+audio{flex:1;min-width:0;height:44px}
+#rec-dot{display:none;font-size:11px;color:var(--red)}
+#rec-dot.on{display:block}
+#status{font-size:11px;color:var(--text-muted);flex:1;min-width:0}
+#status.ok{color:var(--green)}
+#status.err{color:var(--red)}
+#status.warn{color:#e3b341}
+#prog-wrap{height:2px;background:var(--border);display:none}
+#prog-wrap.on{display:block}
+#prog-fill{height:100%;width:0;background:var(--gold);transition:width .3s}
+</style>
 </head>
 <body>
-
-<div id="header">
-    <div class="logo">✦ Murottal Studio Pro <small>v3.1</small></div>
-    <div class="badge">HD RENDER</div>
-</div>
-
-<div id="top-preview">
-    <div id="preview-wrap" class="landscape">
-        <canvas id="render-canvas"></canvas>
-    </div>
-</div>
+<div id="header">✦ Murottal Studio Pro</div>
+<div id="top-preview"><div id="preview-wrap" class="landscape"><canvas id="render-canvas"></canvas></div></div>
 
 <div id="panel">
-
-    <div class="sec" id="s1">
-        <div class="sec-hd" onclick="toggleSec('s1')">
-            <div class="sec-num">1</div>
-            <div class="sec-title">Pilih Qari & Surat</div>
-            <div class="sec-arrow">▾</div>
-        </div>
-        <div class="sec-body">
-            <div style="display:flex; gap:6px; align-items:flex-end;">
-                <div class="field" style="flex:0 0 60px;">
-                    <div class="lbl">No.</div>
-                    <select id="surah-num" onchange="syncByNum()" style="text-align:center; padding:6px 2px;"></select>
-                </div>
-                <div class="field" style="flex:1; min-width:0;">
-                    <div class="lbl">Nama Surat</div>
-                    <select id="surah-select" onchange="syncByName()"></select>
-                </div>
-                <button class="btn btn-gold" id="btn-load" onclick="loadSurah()" style="align-self:flex-end;">⬇ Load</button>
-            </div>
-            <div class="field">
-                <div class="lbl">Qari / Syeikh</div>
-                <select id="reciter-select"><option value="7">Memuat...</option></select>
-            </div>
-            <span id="surah-name" style="font-size:12px; color:var(--gold-light); font-weight:600; min-height:16px; display:block;"></span>
-        </div>
+  <div class="sec" id="s1">
+    <div class="sec-hd" onclick="toggleSec('s1')"><div class="sec-num">1</div><div class="sec-title">Pilih Qari & Surat</div><div class="sec-arrow">▾</div></div>
+    <div class="sec-body">
+      <div style="display:flex;gap:6px;align-items:flex-end">
+        <div class="field" style="flex:0 0 60px"><div class="lbl">No.</div><select id="surah-num" onchange="syncByNum()"></select></div>
+        <div class="field"><div class="lbl">Nama Surat</div><select id="surah-select" onchange="syncByName()"></select></div>
+        <button class="btn btn-gold" id="btn-load" onclick="loadSurah()">⬇ Load</button>
+      </div>
+      <div class="field"><div class="lbl">Qari / Syeikh</div><select id="reciter-select"><option value="7">Memuat...</option></select></div>
+      <span id="surah-name" style="font-size:12px;color:var(--gold-light)"></span>
     </div>
+  </div>
 
-    <div class="sec" id="s2">
-        <div class="sec-hd" onclick="toggleSec('s2')">
-            <div class="sec-num">2</div>
-            <div class="sec-title">Background & Tampilan</div>
-            <div class="sec-arrow">▾</div>
+  <div class="sec" id="s2">
+    <div class="sec-hd" onclick="toggleSec('s2')"><div class="sec-num">2</div><div class="sec-title">Background & Tampilan</div><div class="sec-arrow">▾</div></div>
+    <div class="sec-body">
+      <div class="lbl">🎬 Cari Video Latar</div>
+      <input type="text" id="pexels-key" autocomplete="off" placeholder="API key Pixabay (isi sekali, dari pixabay.com/api/docs)">
+      <div class="row">
+        <input type="text" id="video-query" placeholder="Contoh: masjid, langit, laut" style="flex:1;min-width:100px">
+        <button class="btn btn-gold" id="btn-search" onclick="searchVideos()">🔍 Cari</button>
+      </div>
+      <div id="video-message" class="tip">Ketuk video untuk memakainya. Ketuk beberapa video agar bergantian.</div>
+      <div class="preset-grid" id="video-grid"></div>
+      <a href="https://pixabay.com" target="_blank" rel="noopener" style="font-size:10px;color:var(--gold)">Video dari Pixabay</a>
+      <div class="row">
+        <button class="btn btn-ghost" onclick="document.getElementById('img-upload').click()">🖼 Upload Gambar</button>
+        <input type="file" id="img-upload" accept="image/*" multiple hidden>
+        <button class="btn btn-ghost" onclick="document.getElementById('vid-upload').click()">🎬 Upload Video</button>
+        <input type="file" id="vid-upload" accept="video/mp4,video/webm" multiple hidden>
+      </div>
+      <div id="img-thumbs"></div>
+      <div class="lbl">✦ Preset Gambar</div>
+      <div class="preset-grid" id="preset-grid"></div>
+      <div class="row">
+        <div class="lbl">Ganti Setiap</div>
+        <input type="number" id="img-interval" value="10" min="3" max="120" style="width:60px" onchange="updateSettings()">
+        <div class="lbl">dtk · Gelap</div>
+        <input type="range" id="bg-dim" min="0" max="0.92" step="0.04" value="0.60" oninput="updateSettings();this.nextElementSibling.textContent=Math.round(this.value*100)+'%'">
+        <div class="range-val">60%</div>
+      </div>
+      <div class="row">
+        <div class="lbl">Rasio:</div>
+        <div class="seg">
+          <button class="seg-btn active" id="mode-land" onclick="applyMode('landscape')">▬ 16:9 YouTube</button>
+          <button class="seg-btn" id="mode-port" onclick="applyMode('portrait')">▮ 9:16 TikTok</button>
         </div>
-        <div class="sec-body">
-
-            <div class="row">
-                <button class="btn btn-ghost" onclick="document.getElementById('img-upload').click()">🖼 Upload Gambar</button>
-                <input type="file" id="img-upload" accept="image/*" multiple style="display:none">
-                <button class="btn btn-ghost" onclick="document.getElementById('vid-upload').click()">🎬 Upload Video</button>
-                <input type="file" id="vid-upload" accept="video/mp4,video/webm" multiple style="display:none">
-            </div>
-            <div class="row">
-                <input type="text" id="img-url" placeholder="Paste link gambar langsung (.jpg / .png / .webp)" style="flex:1; min-width:100px;">
-                <button class="btn btn-gold" onclick="loadImageFromUrl()">Set</button>
-            </div>
-
-            <div class="tip">
-                💡 <b>Gambar:</b> Paste link langsung dari Unsplash/Pinterest (buka gambar di tab baru, copy URL).<br>
-                🎬 <b>Video:</b> Hanya bisa dari file lokal (upload). Link video diblokir oleh browser (CORS).
-            </div>
-
-            <div id="img-thumbs"></div>
-
-            <div class="lbl" style="margin-top:4px;">✦ Preset Gambar Islami</div>
-            <div class="preset-grid" id="preset-grid"></div>
-
-            <div class="row">
-                <div class="lbl" style="flex-shrink:0;">Ganti Setiap</div>
-                <input type="number" id="img-interval" value="10" min="3" max="120" style="width:52px;" onchange="updateSettings()">
-                <div class="lbl">dtk</div>
-                <div style="flex:1;"></div>
-                <div class="lbl" style="flex-shrink:0;">Gelap</div>
-                <input type="range" id="bg-dim" min="0" max="0.92" step="0.04" value="0.60" style="flex:1; min-width:60px;" oninput="updateSettings(); this.nextElementSibling.textContent=Math.round(this.value*100)+'%'">
-                <div class="range-val">60%</div>
-            </div>
-
-            <div class="row">
-                <div class="lbl">Rasio:</div>
-                <div class="seg">
-                    <button class="seg-btn active" id="mode-land" onclick="setMode('landscape')">▬ 16:9 YouTube</button>
-                    <button class="seg-btn" id="mode-port" onclick="setMode('portrait')">▮ 9:16 TikTok</button>
-                </div>
-            </div>
-        </div>
+      </div>
     </div>
+  </div>
 
-    <div class="sec" id="s3">
-        <div class="sec-hd" onclick="toggleSec('s3')">
-            <div class="sec-num">3</div>
-            <div class="sec-title">Teks Arab & Terjemahan</div>
-            <div class="sec-arrow">▾</div>
+  <div class="sec" id="s3">
+    <div class="sec-hd" onclick="toggleSec('s3')"><div class="sec-num">3</div><div class="sec-title">Teks Arab & Terjemahan</div><div class="sec-arrow">▾</div></div>
+    <div class="sec-body">
+      <div class="fc">
+        <div class="fc-title">☪ Teks Arab</div>
+        <div class="row">
+          <div class="field"><div class="lbl">Font</div>
+            <select id="font-ar" onchange="updateSettings()"><option>Amiri Quran</option><option>Lateef</option><option>Scheherazade New</option><option>Amiri</option></select>
+          </div>
+          <div class="field" style="flex:0 0 65px"><div class="lbl">Ukuran</div><input type="number" id="sz-ar" value="70" min="30" max="160" oninput="updateSettings()"></div>
+          <input type="color" id="col-ar" value="#ffffff" oninput="updateSettings()">
         </div>
-        <div class="sec-body">
-            <div class="fc ar">
-                <div class="fc-title">☪ Teks Arab</div>
-                <div class="row">
-                    <div class="field">
-                        <div class="lbl">Font</div>
-                        <select id="font-ar" onchange="updateSettings()">
-                            <option value="Amiri Quran">Amiri Quran</option>
-                            <option value="Lateef">Lateef</option>
-                            <option value="Scheherazade New">Scheherazade New</option>
-                            <option value="Amiri">Amiri Standar</option>
-                        </select>
-                    </div>
-                    <div class="field" style="flex:0 0 65px;">
-                        <div class="lbl">Ukuran</div>
-                        <input type="number" id="sz-ar" value="70" min="30" max="160" oninput="updateSettings()">
-                    </div>
-                    <input type="color" id="col-ar" value="#ffffff" oninput="updateSettings()" style="margin-top:14px;">
-                </div>
-                <div class="row">
-                    <label class="ck"><input type="checkbox" id="bold-ar" onchange="updateSettings()"> Bold</label>
-                    <label class="ck"><input type="checkbox" id="ital-ar" onchange="updateSettings()"> Italic</label>
-                    <div style="flex:1;"></div>
-                    <div class="lbl">Opasitas</div>
-                    <input type="range" id="alpha-ar" min="0.1" max="1" step="0.05" value="1" oninput="updateSettings(); document.getElementById('alpha-ar-v').textContent=Math.round(this.value*100)+'%'" style="flex:1; min-width:50px;">
-                    <div class="range-val" id="alpha-ar-v">100%</div>
-                </div>
-                <div class="row">
-                    <div class="lbl">Posisi Y</div>
-                    <input type="range" id="pos-ar" min="-300" max="300" value="0" oninput="updateSettings(); document.getElementById('pos-ar-v').textContent=this.value">
-                    <div class="range-val" id="pos-ar-v">0</div>
-                </div>
-            </div>
-            <div class="fc tr">
-                <div class="fc-title">🌐 Terjemahan</div>
-                <div class="row">
-                    <div class="field">
-                        <div class="lbl">Font</div>
-                        <select id="font-tr" onchange="updateSettings()">
-                            <option value="Tajawal">Tajawal</option>
-                            <option value="Roboto">Roboto</option>
-                            <option value="Montserrat">Montserrat</option>
-                            <option value="Inter">Inter</option>
-                        </select>
-                    </div>
-                    <div class="field" style="flex:0 0 65px;">
-                        <div class="lbl">Ukuran</div>
-                        <input type="number" id="sz-tr" value="28" min="12" max="80" oninput="updateSettings()">
-                    </div>
-                    <input type="color" id="col-tr" value="#e8e8e8" oninput="updateSettings()" style="margin-top:14px;">
-                </div>
-                <div class="row">
-                    <label class="ck"><input type="checkbox" id="bold-tr" onchange="updateSettings()"> Bold</label>
-                    <label class="ck"><input type="checkbox" id="ital-tr" onchange="updateSettings()"> Italic</label>
-                    <div style="flex:1;"></div>
-                    <div class="lbl">Opasitas</div>
-                    <input type="range" id="alpha-tr" min="0.1" max="1" step="0.05" value="0.9" oninput="updateSettings(); document.getElementById('alpha-tr-v').textContent=Math.round(this.value*100)+'%'" style="flex:1; min-width:50px;">
-                    <div class="range-val" id="alpha-tr-v">90%</div>
-                </div>
-                <div class="row">
-                    <div class="lbl">Posisi Y</div>
-                    <input type="range" id="pos-tr" min="-300" max="300" value="0" oninput="updateSettings(); document.getElementById('pos-tr-v').textContent=this.value">
-                    <div class="range-val" id="pos-tr-v">0</div>
-                </div>
-            </div>
+        <div class="row"><div class="lbl">Posisi Y</div><input type="range" id="pos-ar" min="-300" max="300" value="0" oninput="updateSettings();this.nextElementSibling.textContent=this.value"><div class="range-val">0</div></div>
+      </div>
+      <div class="fc">
+        <div class="fc-title">🌐 Terjemahan</div>
+        <div class="row">
+          <div class="field"><div class="lbl">Font</div>
+            <select id="font-tr" onchange="updateSettings()"><option>Tajawal</option><option>Roboto</option><option>Montserrat</option><option>Inter</option></select>
+          </div>
+          <div class="field" style="flex:0 0 65px"><div class="lbl">Ukuran</div><input type="number" id="sz-tr" value="28" min="12" max="80" oninput="updateSettings()"></div>
+          <input type="color" id="col-tr" value="#e8e8e8" oninput="updateSettings()">
         </div>
+        <div class="row"><div class="lbl">Posisi Y</div><input type="range" id="pos-tr" min="-300" max="300" value="0" oninput="updateSettings();this.nextElementSibling.textContent=this.value"><div class="range-val">0</div></div>
+      </div>
     </div>
-
-    <div class="sec" id="s4">
-        <div class="sec-hd" onclick="toggleSec('s4')">
-            <div class="sec-num">4</div>
-            <div class="sec-title">Kalibrasi Sinkronisasi</div>
-            <div class="sec-arrow">▾</div>
-        </div>
-        <div class="sec-body">
-            <div class="row">
-                <div class="lbl" style="flex-shrink:0;">Geser Waktu (dtk)</div>
-                <input type="number" id="sync-offset" value="0.0" step="0.1" style="width:68px;" oninput="updateSettings()">
-                <div class="tip" style="flex:1;">-0.5 jika teks terlambat · +0.5 jika terlalu cepat</div>
-            </div>
-        </div>
-    </div>
-
+  </div>
 </div>
 
 <div id="audio-bar">
-    <div id="audio-row1">
-        <audio id="player" controls crossorigin="anonymous"></audio>
-        <div id="rec-dot"><div class="dot"></div>REC</div>
-    </div>
-    <div id="prog-wrap"><div id="prog-fill" style="width:0%"></div></div>
-    <div id="audio-row2">
-        <div class="btns">
-            <button class="btn btn-red" id="btn-rec" onclick="toggleRec()" disabled>⏺ Render HD</button>
-            <button class="btn btn-green" id="btn-dl" onclick="downloadVideo()" disabled style="display:none">⬇ Simpan</button>
-        </div>
-        <div id="status">Menunggu instruksi...</div>
-    </div>
+  <div class="bar-row"><audio id="player" controls crossorigin="anonymous"></audio><div id="rec-dot">● REC</div></div>
+  <div id="prog-wrap"><div id="prog-fill"></div></div>
+  <div class="bar-row">
+    <button class="btn btn-red" id="btn-rec" onclick="toggleRec()" disabled>⏺ Render HD</button>
+    <button class="btn btn-green" id="btn-dl" onclick="downloadVideo()" style="display:none">⬇ Simpan</button>
+    <div id="status">Menunggu instruksi...</div>
+  </div>
 </div>
 
 <script>
 const FPS = 30;
 const DIMS = { landscape:{W:1280,H:720}, portrait:{W:720,H:1280} };
-const NAMES = {1:'Al-Fatihah',2:'Al-Baqarah',3:'Ali Imran',4:'An-Nisa',5:'Al-Maidah',6:'Al-Anam',7:'Al-Araf',8:'Al-Anfal',9:'At-Tawbah',10:'Yunus',11:'Hud',12:'Yusuf',13:'Ar-Rad',14:'Ibrahim',15:'Al-Hijr',16:'An-Nahl',17:'Al-Isra',18:'Al-Kahf',19:'Maryam',20:'Ta-Ha',21:'Al-Anbiya',22:'Al-Hajj',23:'Al-Muminun',24:'An-Nur',25:'Al-Furqan',26:'Asy-Syuara',27:'An-Naml',28:'Al-Qasas',29:'Al-Ankabut',30:'Ar-Rum',31:'Luqman',32:'As-Sajdah',33:'Al-Ahzab',34:'Saba',35:'Fatir',36:'Yasin',37:'As-Saffat',38:'Sad',39:'Az-Zumar',40:'Gafir',41:'Fussilat',42:'Asy-Syura',43:'Az-Zukhruf',44:'Ad-Dukhan',45:'Al-Jasiyah',46:'Al-Ahqaf',47:'Muhammad',48:'Al-Fath',49:'Al-Hujurat',50:'Qaf',51:'Az-Zariyat',52:'At-Tur',53:'An-Najm',54:'Al-Qamar',55:'Ar-Rahman',56:'Al-Waqiah',57:'Al-Hadid',58:'Al-Mujadilah',59:'Al-Hasyr',60:'Al-Mumtahanah',61:'As-Saff',62:'Al-Jumuah',63:'Al-Munafiqun',64:'At-Tagabun',65:'At-Talaq',66:'At-Tahrim',67:'Al-Mulk',68:'Al-Qalam',69:'Al-Haqqah',70:'Al-Maarij',71:'Nuh',72:'Al-Jinn',73:'Al-Muzzammil',74:'Al-Muddassir',75:'Al-Qiyamah',76:'Al-Insan',77:'Al-Mursalat',78:'An-Naba',79:'An-Naziat',80:'Abasa',81:'At-Takwir',82:'Al-Infitar',83:'Al-Mutaffifin',84:'Al-Insyiqaq',85:'Al-Buruj',86:'At-Tariq',87:'Al-Ala',88:'Al-Gasyiyah',89:'Al-Fajr',90:'Al-Balad',91:'Asy-Syams',92:'Al-Lail',93:'Ad-Duha',94:'Asy-Syarh',95:'At-Tin',96:'Al-Alaq',97:'Al-Qadr',98:'Al-Bayyinah',99:'Az-Zalzalah',100:'Al-Adiyat',101:'Al-Qariah',102:'At-Takasur',103:'Al-Asr',104:'Al-Humazah',105:'Al-Fil',106:'Quraisy',107:'Al-Maun',108:'Al-Kausar',109:'Al-Kafirun',110:'An-Nasr',111:'Al-Lahab',112:'Al-Ikhlas',113:'Al-Falaq',114:'An-Nas'};
-
+const NAMES = ['','Al-Fatihah','Al-Baqarah','Ali Imran','An-Nisa','Al-Maidah','Al-Anam','Al-Araf','Al-Anfal','At-Tawbah','Yunus','Hud','Yusuf','Ar-Rad','Ibrahim','Al-Hijr','An-Nahl','Al-Isra','Al-Kahf','Maryam','Ta-Ha','Al-Anbiya','Al-Hajj','Al-Muminun','An-Nur','Al-Furqan','Asy-Syuara','An-Naml','Al-Qasas','Al-Ankabut','Ar-Rum','Luqman','As-Sajdah','Al-Ahzab','Saba','Fatir','Yasin','As-Saffat','Sad','Az-Zumar','Gafir','Fussilat','Asy-Syura','Az-Zukhruf','Ad-Dukhan','Al-Jasiyah','Al-Ahqaf','Muhammad','Al-Fath','Al-Hujurat','Qaf','Az-Zariyat','At-Tur','An-Najm','Al-Qamar','Ar-Rahman','Al-Waqiah','Al-Hadid','Al-Mujadilah','Al-Hasyr','Al-Mumtahanah','As-Saff','Al-Jumuah','Al-Munafiqun','At-Tagabun','At-Talaq','At-Tahrim','Al-Mulk','Al-Qalam','Al-Haqqah','Al-Maarij','Nuh','Al-Jinn','Al-Muzzammil','Al-Muddassir','Al-Qiyamah','Al-Insan','Al-Mursalat','An-Naba','An-Naziat','Abasa','At-Takwir','Al-Infitar','Al-Mutaffifin','Al-Insyiqaq','Al-Buruj','At-Tariq','Al-Ala','Al-Gasyiyah','Al-Fajr','Al-Balad','Asy-Syams','Al-Lail','Ad-Duha','Asy-Syarh','At-Tin','Al-Alaq','Al-Qadr','Al-Bayyinah','Az-Zalzalah','Al-Adiyat','Al-Qariah','At-Takasur','Al-Asr','Al-Humazah','Al-Fil','Quraisy','Al-Maun','Al-Kausar','Al-Kafirun','An-Nasr','Al-Lahab','Al-Ikhlas','Al-Falaq','An-Nas'];
 const PRESETS = [
-    {label:'🕋 Kakbah Malam',  url:'https://images.unsplash.com/photo-1588512285341-c481fb6de19d?w=1280&q=85'},
-    {label:'🕌 Masjid Nabawi', url:'https://images.unsplash.com/photo-1564769662533-4f00a87b4056?w=1280&q=85'},
-    {label:'🌙 Langit Bintang',url:'https://images.unsplash.com/photo-1475274047050-1d0c0975c63e?w=1280&q=85'},
-    {label:'🌅 Fajar Emas',    url:'https://images.unsplash.com/photo-1500534314209-a25ddb2bd429?w=1280&q=85'},
-    {label:'🏜 Padang Pasir',  url:'https://images.unsplash.com/photo-1509316785289-025f5b846b35?w=1280&q=85'},
-    {label:'🌊 Laut Tenang',   url:'https://images.unsplash.com/photo-1505118380757-91f5f5632de0?w=1280&q=85'},
-    {label:'🌿 Alam Hijau',    url:'https://images.unsplash.com/photo-1448375240586-882707db888b?w=1280&q=85'},
-    {label:'🌌 Galaksi Biru',  url:'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=1280&q=85'},
-    {label:'🏔 Pegunungan',    url:'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=1280&q=85'},
-    {label:'🌺 Taman Bunga',   url:'https://images.unsplash.com/photo-1490750967868-88df5691cc56?w=1280&q=85'},
-    {label:'🕌 Masjid Biru',   url:'https://images.unsplash.com/photo-1542816417-0983c9c9ad53?w=1280&q=85'},
-    {label:'☁ Langit Senja',  url:'https://images.unsplash.com/photo-1504701954957-2010ec3bcec1?w=1280&q=85'},
-];
+  ['🕋 Kakbah Malam','1588512285341-c481fb6de19d'],['🕌 Masjid Nabawi','1564769662533-4f00a87b4056'],
+  ['🌙 Langit Bintang','1475274047050-1d0c0975c63e'],['🌅 Fajar Emas','1500534314209-a25ddb2bd429'],
+  ['🏜 Padang Pasir','1509316785289-025f5b846b35'],['🌊 Laut Tenang','1505118380757-91f5f5632de0'],
+  ['🌿 Alam Hijau','1448375240586-882707db888b'],['🌌 Galaksi Biru','1462331940025-496dfbfc7564'],
+  ['🏔 Pegunungan','1506905925346-21bda4d32df4'],['🌺 Taman Bunga','1490750967868-88df5691cc56'],
+  ['🕌 Masjid Biru','1542816417-0983c9c9ad53'],['☁ Langit Senja','1504701954957-2010ec3bcec1']
+].map(([label,id]) => ({label, url:`https://images.unsplash.com/photo-${id}?w=1280&q=85`}));
 
-let mode = 'landscape', W = 1280, H = 720;
-let bgDim = 0.60, syncOffset = 0;
-let fontAr = 'Amiri Quran', szAr = 70, colAr = '#ffffff', boldAr = false, italAr = false, alphaAr = 1.0, posAr = 0;
-let fontTr = 'Tajawal', szTr = 28, colTr = '#e8e8e8', boldTr = false, italTr = false, alphaTr = 0.9, posTr = 0;
-let verses = [], curIdx = -1, fontsReady = false;
-let anim = {arabic:'',trans:'',num:0}, fadeTarget = null, fadeP = 1;
-let stars = [], animT = 0;
-let audioCtx=null, analyser=null, dataArr=null, srcNode=null, destSt=null;
-let recBlob=null, mediaRec=null, chunks=[], isRec=false;
+const $ = id => document.getElementById(id);
+const canvas = $('render-canvas'), ctx = canvas.getContext('2d');
+const player = $('player'), statusEl = $('status');
+const btnLoad = $('btn-load'), btnRec = $('btn-rec'), btnDl = $('btn-dl');
+const selQari = $('reciter-select'), selSurah = $('surah-select');
 
+let mode = 'landscape', W = 1280, H = 720, bgDim = 0.6;
+let fontAr, szAr, colAr, posAr, fontTr, szTr, colTr, posTr;
+let verses = [], curIdx = -1, loadedSurah = 1;
+let anim = {arabic:'',trans:'',num:0}, fadeTarget = null, fadeP = 1, stars = [];
+let audioCtx = null, analyser = null, dataArr = null, destSt = null;
+let recBlob = null, mediaRec = null, chunks = [], isRec = false;
 let bgMode = 'image';
-
-// Image Variables
 let bgImgList = [], bgImgIdx = 0, bgImgTimer = null, bgImgInterval = 10;
 let bgCurImg = null, bgNxtImg = null, bgFade = 1;
-
-// Video Variables
-const vidA = document.createElement('video');
-const vidB = document.createElement('video');
-[vidA, vidB].forEach(v => { v.loop=true; v.muted=true; v.playsinline=true; v.crossOrigin='anonymous'; v.style.display='none'; document.body.appendChild(v); });
+const vidA = document.createElement('video'), vidB = document.createElement('video');
+[vidA,vidB].forEach(v => { v.loop = true; v.muted = true; v.playsInline = true; v.style.display = 'none'; document.body.appendChild(v); });
 let activeVid = vidA, inactiveVid = vidB, prevVid = null, vidCF = 1;
-let vidList = [], vidIdx = 0, vidTimer = null, vidInterval = 10; 
+let vidList = [], vidIdx = 0, vidTimer = null, vidInterval = 10;
 
-const canvas = document.getElementById('render-canvas');
-const ctx = canvas.getContext('2d');
-const player = document.getElementById('player');
-const statusEl = document.getElementById('status');
-const btnLoad = document.getElementById('btn-load');
-const btnRec  = document.getElementById('btn-rec');
-const btnDl   = document.getElementById('btn-dl');
-const recDot  = document.getElementById('rec-dot');
-const progWrap = document.getElementById('prog-wrap');
-const progFill = document.getElementById('prog-fill');
-const selQari  = document.getElementById('reciter-select');
-const selSurah = document.getElementById('surah-select');
+function setStatus(msg, type = '') { statusEl.textContent = msg; statusEl.className = type; }
+function toggleSec(id) { $(id).classList.toggle('collapsed'); }
+function syncByNum() { selSurah.value = $('surah-num').value; }
+function syncByName() { $('surah-num').value = selSurah.value; }
+
+async function fetchJson(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Server bermasalah (' + response.status + ')');
+  return response.json();
+}
 
 function initSurahList() {
-    const sn = document.getElementById('surah-num');
-    const ss = document.getElementById('surah-select');
-    sn.innerHTML = ss.innerHTML = '';
-    for (let i=1;i<=114;i++) {
-        const n=NAMES[i]||'Surat '+i;
-        const oN=document.createElement('option'); oN.value=i; oN.textContent=i; sn.appendChild(oN);
-        const oS=document.createElement('option'); oS.value=i; oS.textContent=n; ss.appendChild(oS);
-    }
+  for (let i = 1; i <= 114; i++) {
+    $('surah-num').add(new Option(i, i));
+    selSurah.add(new Option(NAMES[i], i));
+  }
 }
-function syncByNum() { selSurah.value = document.getElementById('surah-num').value; }
-function syncByName() { document.getElementById('surah-num').value = selSurah.value; }
 
 async function fetchReciters() {
-    try {
-        const d = await (await fetch('https://api.quran.com/api/v4/resources/chapter_reciters')).json();
-        selQari.innerHTML = '';
-        d.reciters.sort((a,b)=>a.name.localeCompare(b.name)).forEach(r => {
-            const o=document.createElement('option'); o.value=r.id;
-            o.textContent=r.name+(r.style?' ('+r.style+')':'');
-            if(r.id===7) o.selected=true; selQari.appendChild(o);
-        });
-    } catch(e){ console.warn('Qari gagal'); }
+  try {
+    const data = await fetchJson('https://api.quran.com/api/v4/resources/chapter_reciters');
+    selQari.innerHTML = '';
+    data.reciters.sort((a,b) => a.name.localeCompare(b.name)).forEach(r => {
+      const style = typeof r.style === 'string' ? r.style : r.style?.name;
+      selQari.add(new Option(r.name + (style ? ' (' + style + ')' : ''), r.id, r.id === 7, r.id === 7));
+    });
+  } catch (e) {
+    selQari.options[0].textContent = 'Qari default';
+    setStatus('Daftar qari gagal dimuat. Cek koneksi.', 'err');
+  }
 }
 
 function buildPresets() {
-    const g = document.getElementById('preset-grid'); g.innerHTML='';
-    PRESETS.forEach((p,i)=>{
-        const c=document.createElement('div'); c.className='preset-card'; c.id='pc'+i;
-        c.innerHTML=`<img src="${p.url}" loading="lazy" crossorigin="anonymous"><div class="plbl">${p.label}</div>`;
-        c.onclick=()=>applyPreset(p.url,i); g.appendChild(c);
-    });
+  PRESETS.forEach(p => {
+    const card = document.createElement('div'); card.className = 'preset-card';
+    const image = document.createElement('img'); image.crossOrigin = 'anonymous'; image.loading = 'lazy'; image.src = p.url;
+    const label = document.createElement('div'); label.className = 'plbl'; label.textContent = p.label;
+    card.append(image, label);
+    card.onclick = () => applyPreset(p.url, card);
+    $('preset-grid').appendChild(card);
+  });
 }
 
-function toggleSec(id) { document.getElementById(id).classList.toggle('collapsed'); }
+function clearActiveCards() {
+  document.querySelectorAll('.preset-card').forEach(c => c.classList.remove('active-preset'));
+}
 
-document.addEventListener('DOMContentLoaded',()=>{ fetchReciters(); initSurahList(); buildPresets(); applyMode('landscape'); });
+function applyPreset(url, card) {
+  clearActiveCards(); card.classList.add('active-preset');
+  clearVidSlide(); clearImgSlide(); activeVid.pause();
+  bgMode = 'image'; bgImgList = []; bgImgIdx = 0; bgNxtImg = null; renderThumbs();
+  const img = new Image(); img.crossOrigin = 'anonymous';
+  img.onload = () => { bgCurImg = img; bgFade = 1; setStatus('✓ Background dimuat.', 'ok'); };
+  img.onerror = () => setStatus('Gagal memuat gambar.', 'err');
+  img.src = url;
+}
 
-// PERBAIKAN: Fungsi Update Settings sekarang me-restart timer jika waktu diubah
 function updateSettings() {
-    bgDim   = parseFloat(document.getElementById('bg-dim').value)||0.60;
-    syncOffset = parseFloat(document.getElementById('sync-offset').value)||0;
-    
-    const newInterval = parseInt(document.getElementById('img-interval').value)||10;
-    if (bgImgInterval !== newInterval || vidInterval !== newInterval) {
-        bgImgInterval = newInterval;
-        vidInterval = newInterval;
-        // Restart timer jika waktu input diubah oleh user
-        if (bgMode === 'image' && bgImgList.length > 1) startImgSlide();
-        if (bgMode === 'video' && vidList.length > 1) startVidSlide();
-    }
-    
-    fontAr  = document.getElementById('font-ar').value;
-    szAr    = parseInt(document.getElementById('sz-ar').value)||70;
-    colAr   = document.getElementById('col-ar').value;
-    boldAr  = document.getElementById('bold-ar').checked;
-    italAr  = document.getElementById('ital-ar').checked;
-    alphaAr = parseFloat(document.getElementById('alpha-ar').value)||1;
-    posAr   = parseInt(document.getElementById('pos-ar').value)||0;
-    fontTr  = document.getElementById('font-tr').value;
-    szTr    = parseInt(document.getElementById('sz-tr').value)||28;
-    colTr   = document.getElementById('col-tr').value;
-    boldTr  = document.getElementById('bold-tr').checked;
-    italTr  = document.getElementById('ital-tr').checked;
-    alphaTr = parseFloat(document.getElementById('alpha-tr').value)||0.9;
-    posTr   = parseInt(document.getElementById('pos-tr').value)||0;
+  const dim = parseFloat($('bg-dim').value);
+  bgDim = Number.isNaN(dim) ? 0.6 : dim;
+  const newInterval = Math.max(3, parseInt($('img-interval').value) || 10);
+  if (bgImgInterval !== newInterval || vidInterval !== newInterval) {
+    bgImgInterval = vidInterval = newInterval;
+    if (bgMode === 'image' && bgImgList.length > 1) startImgSlide();
+    if (bgMode === 'video' && vidList.length > 1) startVidSlide();
+  }
+  fontAr = $('font-ar').value; szAr = parseInt($('sz-ar').value) || 70;
+  colAr = $('col-ar').value; posAr = parseInt($('pos-ar').value) || 0;
+  fontTr = $('font-tr').value; szTr = parseInt($('sz-tr').value) || 28;
+  colTr = $('col-tr').value; posTr = parseInt($('pos-tr').value) || 0;
 }
 
-function loadImageFromUrl() {
-    const url = document.getElementById('img-url').value.trim();
-    if (!url) { setStatus('Masukkan link gambar.', true); return; }
-    applyPreset(url, -1);
-    document.getElementById('img-url').value='';
-}
-function applyPreset(url, idx) {
-    document.querySelectorAll('.preset-card').forEach(c=>c.classList.remove('active-preset'));
-    if (idx>=0) document.getElementById('pc'+idx)?.classList.add('active-preset');
-    
-    clearVidSlide(); // Pastikan timer video mati jika sebelumnya pakai video
-    bgMode='image';
-    
-    const img=new Image(); img.crossOrigin='anonymous';
-    img.onload=()=>{ bgCurImg=img; bgFade=1; setStatus('✓ Background dimuat!',false,true); };
-    img.onerror=()=>setStatus('❌ Gagal memuat gambar.',true);
-    img.src=url; bgImgList=[url]; bgImgIdx=0; clearImgSlide();
-}
-
-document.getElementById('img-upload').addEventListener('change', e=>{
-    const files=Array.from(e.target.files); if(!files.length) return;
-    document.querySelectorAll('.preset-card').forEach(c=>c.classList.remove('active-preset'));
-    
-    clearVidSlide(); // Matikan timer video
-    bgMode='image';
-    
-    bgImgList=files.map(f=>URL.createObjectURL(f)); bgImgIdx=0;
-    loadImgAt(0); renderThumbs();
-    setStatus(`✓ ${files.length} gambar dimuat.`,false,true);
-    if(files.length>1) startImgSlide(); else clearImgSlide();
+$('img-upload').addEventListener('change', e => {
+  const files = Array.from(e.target.files); if (!files.length) return;
+  clearActiveCards(); clearVidSlide(); activeVid.pause();
+  bgMode = 'image'; bgImgList = files.map(f => URL.createObjectURL(f)); bgImgIdx = 0;
+  renderThumbs(); loadImgAt(0);
+  if (files.length > 1) startImgSlide(); else clearImgSlide();
+  setStatus(`✓ ${files.length} gambar dimuat.`, 'ok');
+  e.target.value = '';
 });
 
 function loadImgAt(idx) {
-    const img=new Image(); img.crossOrigin='anonymous';
-    img.onload=()=>{ if(bgCurImg){bgNxtImg=img;bgFade=0;}else{bgCurImg=img;bgFade=1;} updateThumb(idx); };
-    img.src=bgImgList[idx];
+  const img = new Image();
+  img.onload = () => {
+    if (bgCurImg) { bgNxtImg = img; bgFade = 0; } else { bgCurImg = img; bgFade = 1; }
+    document.querySelectorAll('.thumb').forEach((t,i) => t.classList.toggle('active', i === idx));
+  };
+  img.onerror = () => setStatus('File gambar tidak bisa dibaca.', 'err');
+  img.src = bgImgList[idx];
 }
 function startImgSlide() {
-    clearImgSlide(); bgImgInterval = parseInt(document.getElementById('img-interval').value)||10;
-    bgImgTimer=setInterval(()=>{ bgImgIdx=(bgImgIdx+1)%bgImgList.length; loadImgAt(bgImgIdx); }, bgImgInterval*1000);
+  clearImgSlide();
+  bgImgTimer = setInterval(() => { bgImgIdx = (bgImgIdx + 1) % bgImgList.length; loadImgAt(bgImgIdx); }, bgImgInterval * 1000);
 }
-function clearImgSlide() { if(bgImgTimer){clearInterval(bgImgTimer);bgImgTimer=null;} }
+function clearImgSlide() { clearInterval(bgImgTimer); bgImgTimer = null; }
 
 function renderThumbs() {
-    const c=document.getElementById('img-thumbs'); c.innerHTML='';
-    bgImgList.forEach((src,i)=>{
-        const w=document.createElement('div'); w.className='thumb'; w.id='th'+i;
-        const im=document.createElement('img'); im.src=src; im.crossOrigin='anonymous';
-        const x=document.createElement('div'); x.className='thumb-x'; x.textContent='×';
-        x.onclick=ev=>{ev.stopPropagation();removeThumb(i);};
-        w.appendChild(im); w.appendChild(x);
-        w.onclick=()=>{bgImgIdx=i;loadImgAt(i);}; c.appendChild(w);
-    });
+  const box = $('img-thumbs'); box.innerHTML = '';
+  bgImgList.forEach((src,i) => {
+    const thumb = document.createElement('div'); thumb.className = 'thumb';
+    const image = document.createElement('img'); image.src = src;
+    const remove = document.createElement('div'); remove.className = 'thumb-x'; remove.textContent = '×';
+    remove.onclick = ev => { ev.stopPropagation(); removeThumb(i); };
+    thumb.onclick = () => { bgImgIdx = i; loadImgAt(i); };
+    thumb.append(image, remove); box.appendChild(thumb);
+  });
 }
 function removeThumb(i) {
-    bgImgList.splice(i,1);
-    if(!bgImgList.length){bgCurImg=null;bgNxtImg=null;clearImgSlide();}
-    else{bgImgIdx=Math.max(0,Math.min(bgImgIdx,bgImgList.length-1));loadImgAt(bgImgIdx);if(bgImgList.length>1)startImgSlide();else clearImgSlide();}
-    renderThumbs();
-}
-function updateThumb(i) { document.querySelectorAll('.thumb').forEach(t=>t.classList.remove('active')); document.getElementById('th'+i)?.classList.add('active'); }
-
-document.getElementById('vid-upload').addEventListener('change', e=>{
-    const files=Array.from(e.target.files).slice(0,10); if(!files.length) return;
-    
-    clearImgSlide(); // Matikan timer gambar
-    bgMode='video';
-    
-    vidList=files.map(f=>URL.createObjectURL(f)); vidIdx=0;
-    prevVid=null; vidCF=1; activeVid.src=vidList[0]; activeVid.load();
-    activeVid.play().catch(()=>{});
-    player.addEventListener('play',()=>activeVid.play().catch(()=>{}),{once:false});
-    player.addEventListener('pause',()=>activeVid.pause(),{once:false});
-    
-    setStatus(`✓ ${files.length} video dimuat.`,false,true);
-    if(files.length>1) startVidSlide(); else clearVidSlide();
-});
-
-// PERBAIKAN: Mekanisme Timer Video dipisahkan dari durasi video asli
-function startVidSlide() {
-    clearVidSlide(); 
-    vidInterval = parseInt(document.getElementById('img-interval').value) || 10;
-    vidTimer = setInterval(() => { swapVid(); }, vidInterval * 1000);
+  bgImgList.splice(i, 1); renderThumbs();
+  if (!bgImgList.length) { bgCurImg = null; bgNxtImg = null; clearImgSlide(); return; }
+  bgImgIdx = Math.min(bgImgIdx, bgImgList.length - 1); loadImgAt(bgImgIdx);
+  if (bgImgList.length > 1) startImgSlide(); else clearImgSlide();
 }
 
-function clearVidSlide() { 
-    if(vidTimer) { clearInterval(vidTimer); vidTimer = null; } 
+function useVideos(urls) {
+  clearImgSlide(); clearVidSlide();
+  bgImgList = []; renderThumbs();
+  bgMode = 'video'; vidList = urls; vidIdx = 0; prevVid = null; vidCF = 1;
+  activeVid.src = urls[0];
+  activeVid.play().catch(() => {});
+  if (urls.length > 1) startVidSlide();
 }
+function startVidSlide() { clearVidSlide(); vidTimer = setInterval(swapVid, vidInterval * 1000); }
+function clearVidSlide() { clearInterval(vidTimer); vidTimer = null; inactiveVid.oncanplay = null; }
 
 function swapVid() {
-    if(vidList.length<=1 || prevVid) return; // Abaikan jika sedang proses transisi
-    const ni=(vidIdx+1)%vidList.length;
-    inactiveVid.src=vidList[ni]; inactiveVid.load();
-    inactiveVid.oncanplay=()=>{
-        inactiveVid.play().catch(()=>{});
-        prevVid=activeVid;
-        activeVid=inactiveVid;
-        inactiveVid=prevVid;
-        vidCF=0; vidIdx=ni; activeVid.oncanplay=null;
-    };
+  if (vidList.length <= 1 || prevVid) return;
+  const next = (vidIdx + 1) % vidList.length;
+  inactiveVid.oncanplay = () => {
+    inactiveVid.oncanplay = null;
+    inactiveVid.play().catch(() => {});
+    prevVid = activeVid; activeVid = inactiveVid; inactiveVid = prevVid;
+    vidCF = 0; vidIdx = next;
+  };
+  inactiveVid.src = vidList[next];
 }
+
+player.addEventListener('play', () => {
+  audioCtx?.resume();
+  if (bgMode === 'video') activeVid.play().catch(() => {});
+});
+player.addEventListener('pause', () => { if (bgMode === 'video') activeVid.pause(); });
+player.addEventListener('ended', () => { if (isRec) stopRec(); });
+
+$('vid-upload').addEventListener('change', e => {
+  const files = Array.from(e.target.files).slice(0, 10); if (!files.length) return;
+  clearActiveCards();
+  useVideos(files.map(f => URL.createObjectURL(f)));
+  setStatus(`✓ ${files.length} video dimuat.`, 'ok');
+  e.target.value = '';
+});
+
+const keyInput = $('pexels-key');
+try { keyInput.value = localStorage.getItem('pixabayKey') || ''; } catch (e) {}
+$('video-query').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('btn-search').disabled) searchVideos(); });
+
+function showVideoMessage(text) { $('video-message').textContent = text; }
+
+async function searchVideos() {
+  const key = keyInput.value.trim(), query = $('video-query').value.trim();
+  if (!key) return showVideoMessage('Isi API key Pixabay dulu.');
+  if (!query) return showVideoMessage('Tulis kata pencarian dulu.');
+  const button = $('btn-search'), grid = $('video-grid');
+  button.disabled = true; grid.innerHTML = ''; showVideoMessage('Mencari video...');
+  try {
+    const params = new URLSearchParams({ key, q: query.slice(0, 100), lang: 'id', safesearch: true, per_page: 12 });
+    const response = await fetch('https://pixabay.com/api/videos/?' + params);
+    if (response.status === 400) throw new Error('API key salah atau permintaan ditolak.');
+    if (response.status === 429) throw new Error('Terlalu sering mencari, tunggu 1 menit.');
+    if (!response.ok) throw new Error('Server Pixabay bermasalah (' + response.status + ').');
+    const data = await response.json();
+    try { localStorage.setItem('pixabayKey', key); } catch (e) {}
+    data.hits.forEach(video => grid.appendChild(createVideoCard(video)));
+    showVideoMessage(data.hits.length ? 'Ketuk video untuk memakainya.' : 'Video tidak ditemukan.');
+  } catch (e) {
+    showVideoMessage('Gagal: ' + (e instanceof TypeError ? 'periksa koneksi internet.' : e.message));
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function createVideoCard(video) {
+  const card = document.createElement('div'); card.className = 'preset-card';
+  const image = document.createElement('img'); image.loading = 'lazy'; image.src = (video.videos.medium || video.videos.small).thumbnail;
+  const label = document.createElement('div'); label.className = 'plbl'; label.textContent = `${video.duration} dtk · ${video.user}`;
+  card.append(image, label);
+  card.onclick = () => addOnlineVideo(video, card);
+  return card;
+}
+
+async function addOnlineVideo(video, card) {
+  if (card.dataset.busy || card.classList.contains('active-preset')) return;
+  const file = [video.videos.medium, video.videos.small, video.videos.tiny].find(f => f && f.url);
+  if (!file) return showVideoMessage('Format video tidak didukung.');
+  card.dataset.busy = '1'; showVideoMessage('Mengunduh video...');
+  try {
+    const response = await fetch(file.url);
+    if (!response.ok) throw new Error();
+    const url = URL.createObjectURL(await response.blob());
+    if (bgMode !== 'video') { clearActiveCards(); useVideos([url]); }
+    else if (vidList.length < 10) { vidList.push(url); if (vidList.length === 2) startVidSlide(); }
+    else return showVideoMessage('Maksimal 10 video.');
+    card.classList.add('active-preset');
+    showVideoMessage(`✓ Video dipakai (${vidList.length} video).`);
+  } catch (e) {
+    showVideoMessage('Gagal mengunduh video. Coba video lain atau cek koneksi.');
+  } finally {
+    delete card.dataset.busy;
+  }
+}
+
+function drawCover(source, width, height, alpha) {
+  const scale = Math.max(W / width, H / height), dw = width * scale, dh = height * scale;
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.drawImage(source, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  ctx.restore();
+}
+function drawVid(vid, alpha) { if (vid.readyState >= 2) drawCover(vid, vid.videoWidth, vid.videoHeight, alpha); }
+function drawImg(img, alpha) { if (img.naturalWidth) drawCover(img, img.naturalWidth, img.naturalHeight, alpha); }
 
 function drawBackground() {
-    if (bgMode==='video' && vidList.length>0) {
-        const ok = drawVideoFrame();
-        if(!ok) {
-            ctx.fillStyle = '#05080c';
-            ctx.fillRect(0,0,W,H);
-        }
-        return true; 
+  if (bgMode === 'video' && vidList.length) {
+    ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, W, H);
+    if (prevVid) {
+      drawVid(prevVid, 1); drawVid(activeVid, vidCF);
+      vidCF = Math.min(1, vidCF + 0.02);
+      if (vidCF >= 1) { prevVid.pause(); prevVid = null; }
+    } else drawVid(activeVid, 1);
+    return true;
+  }
+  if (bgMode === 'image' && bgCurImg) {
+    drawImg(bgCurImg, 1);
+    if (bgNxtImg) {
+      drawImg(bgNxtImg, bgFade);
+      bgFade = Math.min(1, bgFade + 0.025);
+      if (bgFade >= 1) { bgCurImg = bgNxtImg; bgNxtImg = null; }
     }
-    if (bgMode==='image' && bgCurImg) {
-        if (bgNxtImg && bgFade<1) {
-            drawImgCover(bgCurImg,1); drawImgCover(bgNxtImg,bgFade);
-            bgFade=Math.min(1,bgFade+0.025);
-            if(bgFade>=1){bgCurImg=bgNxtImg;bgNxtImg=null;}
-        } else { drawImgCover(bgCurImg,1); }
-        return true;
-    }
-    return false;
-}
-
-function drawVideoFrame() {
-    if(prevVid && vidCF<1){
-        drawVidCover(prevVid, 1);
-        drawVidCover(activeVid, vidCF);
-        vidCF = Math.min(1, vidCF + 0.02);
-        if(vidCF >= 1){ if(prevVid.src)prevVid.pause(); prevVid=null; }
-        return true;
-    }
-    try { return drawVidCover(activeVid,1); } catch(e){ return false; }
-}
-
-function drawVidCover(vid,alpha) {
-    if(!vid||vid.readyState<2) return false;
-    ctx.save(); ctx.globalAlpha=alpha;
-    const vr=vid.videoWidth/vid.videoHeight, cr=W/H;
-    let dw=W,dh=H,dx=0,dy=0;
-    if(vr>cr){dh=H;dw=H*vr;dx=(W-dw)/2;}else{dw=W;dh=W/vr;dy=(H-dh)/2;}
-    ctx.drawImage(vid,dx,dy,dw,dh); ctx.restore(); return true;
-}
-
-function drawImgCover(img,alpha) {
-    if(!img||!img.complete||!img.naturalWidth) return;
-    ctx.save(); ctx.globalAlpha=alpha;
-    const ir=img.naturalWidth/img.naturalHeight, cr=W/H;
-    let dw=W,dh=H,dx=0,dy=0;
-    if(ir>cr){dh=H;dw=H*ir;dx=(W-dw)/2;}else{dw=W;dh=W/ir;dy=(H-dh)/2;}
-    try{ctx.drawImage(img,dx,dy,dw,dh);}catch(e){}
-    ctx.restore();
+    return true;
+  }
+  return false;
 }
 
 function applyMode(m) {
-    if(isRec){setStatus('Hentikan render dulu.',true);return;}
-    mode=m; W=DIMS[m].W; H=DIMS[m].H;
-    canvas.width=W; canvas.height=H;
-    document.getElementById('preview-wrap').className=m;
-    document.getElementById('mode-land').classList.toggle('active',m==='landscape');
-    document.getElementById('mode-port').classList.toggle('active',m==='portrait');
-    document.getElementById('sz-ar').value=m==='landscape'?70:60;
-    document.getElementById('sz-tr').value=m==='landscape'?28:24;
-    updateSettings(); initStars();
+  if (isRec) return setStatus('Hentikan render dulu.', 'err');
+  mode = m; ({W, H} = DIMS[m]); canvas.width = W; canvas.height = H;
+  $('preview-wrap').className = m;
+  $('mode-land').classList.toggle('active', m === 'landscape');
+  $('mode-port').classList.toggle('active', m === 'portrait');
+  $('sz-ar').value = m === 'landscape' ? 70 : 60;
+  $('sz-tr').value = m === 'landscape' ? 28 : 24;
+  updateSettings();
+  stars = Array.from({length:180}, () => ({x:Math.random()*W, y:Math.random()*H, r:Math.random()*1.3+0.2, phase:Math.random()*Math.PI*2, speed:Math.random()*0.006+0.002}));
 }
-function setMode(m){applyMode(m);}
 
 function initAudio() {
-    if(audioCtx) return;
-    const AC=window.AudioContext||window.webkitAudioContext; audioCtx=new AC();
-    analyser=audioCtx.createAnalyser(); analyser.fftSize=256;
-    dataArr=new Uint8Array(analyser.frequencyBinCount);
-    srcNode=audioCtx.createMediaElementSource(player);
-    destSt=audioCtx.createMediaStreamDestination();
-    srcNode.connect(analyser); analyser.connect(audioCtx.destination); analyser.connect(destSt);
+  if (audioCtx) return;
+  const AC = window.AudioContext || window.webkitAudioContext; audioCtx = new AC();
+  analyser = audioCtx.createAnalyser(); analyser.fftSize = 256;
+  dataArr = new Uint8Array(analyser.frequencyBinCount);
+  destSt = audioCtx.createMediaStreamDestination();
+  audioCtx.createMediaElementSource(player).connect(analyser);
+  analyser.connect(audioCtx.destination); analyser.connect(destSt);
 }
 
-function initStars() {
-    stars=Array.from({length:180},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.3+0.2,phase:Math.random()*Math.PI*2,speed:Math.random()*0.006+0.002}));
-}
-
-async function ensureFonts() {
-    if(fontsReady) return;
-    await document.fonts.load('48px "Amiri Quran"');
-    await document.fonts.load('24px "Tajawal"');
-    fontsReady=true;
-}
-
-function renderFrame(t) {
-    requestAnimationFrame(renderFrame); animT=t*0.001;
-    ctx.clearRect(0,0,W,H);
-
-    if(!player.paused && verses.length>0) {
-        const now=player.currentTime+syncOffset;
-        let found=curIdx;
-        for(let i=0;i<verses.length;i++){if(now>=verses[i].start&&now<verses[i].end){found=i;break;}}
-        if(found===-1||now>verses[verses.length-1].end){for(let i=verses.length-1;i>=0;i--){if(now>=verses[i].start){found=i;break;}}}
-        if(found!==-1&&found!==curIdx){curIdx=found;fadeTarget={arabic:verses[found].text,trans:verses[found].trans,num:verses[found].num};fadeP=0;}
+function renderFrame(time) {
+  requestAnimationFrame(renderFrame);
+  if (!player.paused && verses.length) {
+    let found = -1;
+    for (let i = verses.length - 1; i >= 0; i--) if (player.currentTime >= verses[i].start) { found = i; break; }
+    if (found !== -1 && found !== curIdx) {
+      curIdx = found;
+      fadeTarget = {arabic:verses[found].text, trans:verses[found].trans, num:verses[found].num};
+      fadeP = 0;
     }
+  }
 
-    const bgOk=drawBackground();
-    if(bgOk){
-        ctx.fillStyle=`rgba(5,10,14,${bgDim})`; ctx.fillRect(0,0,W,H);
-    } else {
-        ctx.fillStyle='#05080c'; ctx.fillRect(0,0,W,H);
-        const gr=ctx.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.6);
-        gr.addColorStop(0,'rgba(10,22,14,0.9)'); gr.addColorStop(1,'rgba(5,8,12,0)');
-        ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
-        stars.forEach(s=>{
-            const a=0.1+0.4*(0.5+0.5*Math.sin(animT*s.speed*80+s.phase));
-            ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
-            ctx.fillStyle=`rgba(201,168,76,${a})`; ctx.fill();
-        });
+  if (drawBackground()) {
+    ctx.fillStyle = `rgba(5,10,14,${bgDim})`; ctx.fillRect(0, 0, W, H);
+  } else {
+    ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, W, H);
+    stars.forEach(s => {
+      const a = 0.1 + 0.4 * (0.5 + 0.5 * Math.sin(time * 0.08 * s.speed + s.phase));
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(201,168,76,${a})`; ctx.fill();
+    });
+  }
+
+  if (analyser && !player.paused) {
+    analyser.getByteFrequencyData(dataArr);
+    const total = Math.floor(dataArr.length / 2), bw = W * 0.5 / total;
+    ctx.fillStyle = 'rgba(201,168,76,0.45)';
+    for (let i = 0; i < total; i++) {
+      const bh = dataArr[i*2] / 255 * 130;
+      ctx.fillRect(W/2 + i*bw, H-8-bh, bw-1, bh);
+      ctx.fillRect(W/2 - (i+1)*bw, H-8-bh, bw-1, bh);
     }
+  }
 
-    if(analyser&&!player.paused){
-        analyser.getByteFrequencyData(dataArr);
-        const mxH=130,step=2,tot=Math.floor(dataArr.length/step),bw=(W*0.5)/tot;
-        ctx.fillStyle='rgba(201,168,76,0.45)';
-        for(let i=0;i<tot;i++){
-            const bh=(dataArr[i*step]/255)*mxH; if(!bh) continue;
-            ctx.fillRect(W/2+i*bw,H-8-bh,bw-1,bh);
-            ctx.fillRect(W/2-(i+1)*bw,H-8-bh,bw-1,bh);
-        }
+  if (fadeTarget) fadeP = Math.min(1, fadeP + 0.08);
+  ctx.globalAlpha = fadeTarget ? 1 - fadeP : 1;
+  drawVerse(anim.arabic, anim.trans, anim.num);
+  ctx.globalAlpha = 1;
+  if (fadeTarget && fadeP >= 1) { anim = fadeTarget; fadeTarget = null; }
+}
+
+function getLines(text, maxW) {
+  const lines = []; let line = '';
+  for (const word of text.split(' ')) {
+    const test = line ? line + ' ' + word : word;
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = word; } else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+function drawLines(lines, y, color, lineHeight, blur) {
+  ctx.save();
+  ctx.fillStyle = color; ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,0.95)'; ctx.shadowBlur = blur; ctx.shadowOffsetX = ctx.shadowOffsetY = 2;
+  lines.forEach((line,i) => ctx.fillText(line, W/2, y + i*lineHeight));
+  ctx.restore();
+}
+
+function drawVerse(arabic, trans, num) {
+  if (!arabic) return drawIdle();
+  const land = mode === 'landscape', cx = W/2;
+  const arFont = `400 ${szAr}px "${fontAr}"`, trFont = `500 ${szTr}px "${fontTr}"`;
+  ctx.font = arFont;
+  const arLines = getLines(arabic, W - (land ? 220 : 140)), arH = szAr*1.85, arBlock = arLines.length*arH;
+  const lastWidth = ctx.measureText(arLines[arLines.length-1]).width;
+  ctx.font = trFont;
+  const trLines = getLines(trans, W - (land ? 220 : 80)), trH = szTr*1.5, gap = land ? 55 : 45;
+  let startY = (H - (arBlock + gap + trLines.length*trH)) / 2;
+  if (!land) startY -= 20;
+  startY = Math.max(startY, 110);
+
+  const arY = startY + posAr + szAr*0.8;
+  ctx.font = arFont; ctx.direction = 'rtl';
+  drawLines(arLines, arY, colAr, arH, 18);
+  ctx.direction = 'ltr';
+  drawBadge(cx - lastWidth/2 - 35, arY + (arLines.length-1)*arH - szAr*0.3, num);
+
+  const trY = startY + arBlock + posTr;
+  ctx.save(); ctx.globalAlpha *= 0.9;
+  drawOrnLine(cx, trY + gap/2 - 12, land ? 220 : 170);
+  ctx.font = trFont;
+  drawLines(trLines, trY + gap + szTr*0.8, colTr, trH, 10);
+  ctx.restore();
+}
+
+function drawIdle() {
+  ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.globalAlpha = 0.5; ctx.fillStyle = '#c9a84c';
+  ctx.font = `400 32px "${fontAr}"`; ctx.fillText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ', W/2, H/2 - 20);
+  ctx.font = `400 16px "${fontTr}"`; ctx.fillText('Pilih Qari & Surat, lalu klik Load', W/2, H/2 + 44);
+  ctx.restore();
+}
+
+function drawBadge(x, y, num) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI*2); ctx.strokeStyle = 'rgba(201,168,76,0.35)'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 20, 0, Math.PI*2); ctx.fillStyle = 'rgba(180,140,50,0.85)'; ctx.fill();
+  ctx.font = `600 15px "${fontAr}"`; ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(String(num).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]), x, y+1);
+  ctx.restore();
+}
+
+function drawOrnLine(cx, y, half) {
+  const grad = ctx.createLinearGradient(cx-half, y, cx+half, y);
+  grad.addColorStop(0, 'transparent'); grad.addColorStop(0.5, 'rgba(201,168,76,0.6)'); grad.addColorStop(1, 'transparent');
+  ctx.fillStyle = grad; ctx.fillRect(cx-half, y, half*2, 1.5);
+  ctx.save(); ctx.translate(cx, y); ctx.rotate(Math.PI/4); ctx.fillStyle = '#c9a84c'; ctx.fillRect(-3.5, -3.5, 7, 7); ctx.restore();
+}
+
+async function loadSurah() {
+  if (isRec) return setStatus('Hentikan render dulu.', 'err');
+  initAudio();
+  const id = Number(selSurah.value), reciter = Number(selQari.value);
+  btnLoad.disabled = true; btnRec.disabled = true;
+  player.pause(); verses = []; curIdx = -1; fadeTarget = null;
+  $('prog-wrap').classList.add('on'); $('prog-fill').style.width = '15%';
+  setStatus('Mengunduh audio & ayat...');
+  try {
+    const audioData = await fetchJson(`https://api.quran.com/api/v4/chapter_recitations/${reciter}/${id}?segments=true`);
+    let url = audioData.audio_file.audio_url;
+    if (url.startsWith('//')) url = 'https:' + url;
+    const times = audioData.audio_file.timestamps || [];
+    $('prog-fill').style.width = '40%';
+    let all = [], page = 1, totalPages = 1;
+    while (page <= totalPages) {
+      const data = await fetchJson(`https://api.quran.com/api/v4/verses/by_chapter/${id}?language=id&words=false&translations=33&fields=text_uthmani&per_page=50&page=${page}`);
+      all = all.concat(data.verses); totalPages = data.pagination?.total_pages || 1; page++;
     }
-
-    if(fadeTarget&&fadeP<1) fadeP=Math.min(1,fadeP+0.08);
-    ctx.globalAlpha=fadeTarget?(1-fadeP):1;
-    drawVerse(anim.arabic,anim.trans,anim.num);
-    ctx.globalAlpha=1;
-    if(fadeTarget&&fadeP>=1){anim={...fadeTarget};fadeTarget=null;fadeP=1;}
+    verses = all.map((v,i) => {
+      const t = times.find(x => x.verse_key === v.verse_key);
+      const trans = (v.translations?.[0]?.text || '').replace(/<sup.*?>.*?<\/sup>/gi, '').replace(/<[^>]*>/g, '').replace(/^\d+[.)]?\s*/, '').trim();
+      return {num:v.verse_number, text:v.text_uthmani, trans, start: t ? t.timestamp_from/1000 : i*5};
+    });
+    player.src = url; loadedSurah = id;
+    $('surah-name').textContent = `${NAMES[id]} · ${verses.length} Ayat`;
+    anim = {arabic:verses[0].text, trans:verses[0].trans, num:verses[0].num};
+    $('prog-fill').style.width = '100%';
+    if (times.length) setStatus('✓ Data dimuat. Klik Play.', 'ok');
+    else setStatus('⚠ Qari ini belum punya data sinkronisasi.', 'warn');
+    btnRec.disabled = false;
+  } catch (e) {
+    setStatus('Gagal memuat surat: ' + e.message, 'err');
+  } finally {
+    btnLoad.disabled = false;
+    $('prog-wrap').classList.remove('on');
+  }
 }
 
-function getLines(text,maxW){
-    const ws=text.split(' '); let ls=[],l='';
-    for(const w of ws){const t=l?l+' '+w:w;if(ctx.measureText(t).width>maxW&&l){ls.push(l);l=w;}else l=t;}
-    if(l)ls.push(l); return ls;
-}
-function drawLines(lines,cx,y0,sz,fam,col,lh,isAr,bold,ital,alpha){
-    ctx.save(); ctx.globalAlpha*=alpha;
-    ctx.font=`${ital?'italic':'normal'} ${bold?'bold':(isAr?'400':'500')} ${sz}px "${fam}"`;
-    ctx.fillStyle=col; ctx.textAlign='center'; ctx.textBaseline='alphabetic';
-    ctx.shadowColor='rgba(0,0,0,0.95)'; ctx.shadowBlur=isAr?18:10; ctx.shadowOffsetX=2; ctx.shadowOffsetY=2;
-    let y=y0; lines.forEach(l=>{ctx.fillText(l,cx,y);y+=lh;}); ctx.restore();
-}
+function toggleRec() { if (isRec) stopRec(); else startRec(); }
 
-function drawVerse(arabic,trans,num){
-    if(!arabic){drawIdle(W/2,H/2);return;}
-    
-    const cx=W/2, mAr=mode==='landscape'?220:140, mTr=mode==='landscape'?220:80;
-    
-    ctx.font=`${italAr?'italic':'normal'} ${boldAr?'bold':'400'} ${szAr}px "${fontAr}"`;
-    const arL=getLines(arabic,W-mAr), arH=szAr*1.85, arBH=arL.length*arH;
-    ctx.font=`${italTr?'italic':'normal'} ${boldTr?'bold':'500'} ${szTr}px "${fontTr}"`;
-    const trL=getLines(trans,W-mTr), trH=szTr*1.5, trBH=trL.length*trH;
-    const gap=mode==='landscape'?55:45;
-    let sY=(H-(arBH+gap+trBH))/2; if(mode==='portrait')sY-=20; if(sY<110)sY=110;
-    const arY=sY+posAr;
-
-    ctx.direction='rtl';
-    drawLines(arL,cx,arY+szAr*0.8,szAr,fontAr,colAr,arH,true,boldAr,italAr,alphaAr);
-    ctx.direction='ltr';
-
-    ctx.font=`${italAr?'italic':'normal'} ${boldAr?'bold':'400'} ${szAr}px "${fontAr}"`;
-    const lastLine = arL[arL.length-1];
-    const lastW = ctx.measureText(lastLine).width;
-    const badgeX = cx - (lastW / 2) - 35;
-    const badgeY = arY + szAr*0.8 + (arL.length - 1)*arH - (szAr * 0.3);
-
-    ctx.save();
-    ctx.globalAlpha*=alphaAr;
-    drawBadge(badgeX, badgeY, num);
-    ctx.restore();
-
-    const trY=sY+arBH+posTr;
-    ctx.save();ctx.globalAlpha*=alphaTr;drawOrnLine(cx,trY+gap/2-12,mode==='landscape'?220:170);ctx.restore();
-    drawLines(trL,cx,trY+gap+szTr*0.8,szTr,fontTr,colTr,trH,false,boldTr,italTr,alphaTr);
+function startRec() {
+  chunks = []; recBlob = null; btnDl.style.display = 'none';
+  try {
+    audioCtx.resume();
+    const stream = new MediaStream([...canvas.captureStream(FPS).getVideoTracks(), ...destSt.stream.getAudioTracks()]);
+    const mime = ['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+    mediaRec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:8000000});
+    mediaRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    mediaRec.onstop = finishRec;
+    mediaRec.start(200);
+    isRec = true; btnRec.textContent = '⏹ Stop'; btnRec.classList.add('recording'); $('rec-dot').classList.add('on');
+    player.currentTime = 0; curIdx = -1;
+    player.play().catch(() => setStatus('Tekan Play untuk memulai audio.', 'warn'));
+    setStatus('Merender... Biarkan tab tetap terbuka.');
+  } catch (e) {
+    setStatus('Gagal merender: ' + e.message, 'err');
+  }
 }
 
-function drawIdle(cx,cy){
-    ctx.save();ctx.globalAlpha=0.25;ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.font=`400 32px "${fontAr}"`;ctx.fillStyle='#c9a84c';ctx.shadowColor='rgba(0,0,0,0.8)';ctx.shadowBlur=15;
-    ctx.fillText('بِسْمِ اللّٰهِ الرَّحْمٰنِ الرَّحِيْمِ',cx,cy-20);
-    ctx.globalAlpha=0.4;ctx.font=`400 14px "${fontTr}"`;ctx.fillStyle='#9ab8a8';
-    ctx.fillText('Pilih Qari & Surat, lalu klik Load untuk memulai',cx,cy+44);ctx.restore();
+function stopRec() {
+  isRec = false;
+  if (mediaRec && mediaRec.state !== 'inactive') mediaRec.stop();
+  player.pause();
+  btnRec.textContent = '⏺ Render HD'; btnRec.classList.remove('recording'); $('rec-dot').classList.remove('on');
+  setStatus('Memproses video...');
 }
 
-function drawBadge(cx,cy,num){
-    if(!num)return; ctx.save();
-    ctx.shadowColor='rgba(0,0,0,0.8)';ctx.shadowBlur=10;
-    ctx.beginPath();ctx.arc(cx,cy,26,0,Math.PI*2);ctx.strokeStyle='rgba(201,168,76,0.35)';ctx.lineWidth=1;ctx.stroke();
-    ctx.beginPath();ctx.arc(cx,cy,20,0,Math.PI*2);
-    const g=ctx.createRadialGradient(cx,cy-5,0,cx,cy,20);
-    g.addColorStop(0,'rgba(201,168,76,0.9)');g.addColorStop(1,'rgba(150,100,20,0.7)');
-    ctx.fillStyle=g;ctx.fill();
-    ctx.font=`600 15px "${fontAr}"`;ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillText(num.toString().replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]),cx,cy+1);ctx.restore();
+function finishRec() {
+  recBlob = new Blob(chunks, {type:mediaRec.mimeType});
+  if (!recBlob.size) return setStatus('Hasil rekaman kosong. Coba render lagi.', 'err');
+  btnDl.style.display = '';
+  setStatus(`✓ Video selesai (${(recBlob.size/1048576).toFixed(1)} MB). Klik Simpan.`, 'ok');
 }
 
-function drawOrnLine(cx,y,hw){
-    const lg=ctx.createLinearGradient(cx-hw,y,cx+hw,y);
-    lg.addColorStop(0,'transparent');lg.addColorStop(0.5,'rgba(201,168,76,0.6)');lg.addColorStop(1,'transparent');
-    ctx.fillStyle=lg;ctx.fillRect(cx-hw,y,hw*2,1.5);
-    ctx.save();ctx.translate(cx,y);ctx.rotate(Math.PI/4);ctx.fillStyle='rgba(201,168,76,0.9)';ctx.fillRect(-3.5,-3.5,7,7);ctx.restore();
+function downloadVideo() {
+  if (!recBlob) return;
+  const url = URL.createObjectURL(recBlob), link = document.createElement('a');
+  link.href = url;
+  link.download = `murottal-S${loadedSurah}-${mode}.${recBlob.type.includes('mp4') ? 'mp4' : 'webm'}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-async function loadSurah(){
-    initAudio();
-    const id=parseInt(selSurah.value), rid=parseInt(selQari.value);
-    if(id<1||id>114){setStatus('Nomor surat tidak valid.',true);return;}
-    btnLoad.disabled=true; verses=[]; curIdx=-1;
-    progWrap.classList.add('on'); setStatus('Mengunduh audio & sinkronisasi...');
-    try {
-        await ensureFonts(); setProgress(15);
-        const dA=await(await fetch(`https://api.quran.com/api/v4/chapter_recitations/${rid}/${id}?segments=true`)).json();
-        let url=dA.audio_file.audio_url; if(url.startsWith('//'))url='https:'+url; player.src=url;
-        const tms=dA.audio_file.timestamps||[], hasTms=tms.length>0; setProgress(40);
-        let allV=[],pg=1,tp=1;
-        while(pg<=tp){
-            const dV=await(await fetch(`https://api.quran.com/api/v4/verses/by_chapter/${id}?language=id&words=false&translations=33&fields=text_uthmani&per_page=100&page=${pg}`)).json();
-            allV=allV.concat(dV.verses); tp=dV.pagination?.total_pages||1; pg++;
-        }
-        setProgress(80);
-        verses=allV.map((v,i)=>{
-            let s=i*5,e=(i+1)*5;
-            if(hasTms){const t=tms.find(x=>x.verse_key===v.verse_key)||tms[i];if(t){s=t.timestamp_from/1000;e=t.timestamp_to/1000;}}
-            const raw=v.translations?.[0]?.text||'';
-            const cl=raw.replace(/<sup.*?>.*?<\/sup>/gi,'').replace(/<[^>]*>/g,'').replace(/^\d+[\.\)]?\s*/,'').trim();
-            return {num:v.verse_number,text:v.text_uthmani,trans:cl,start:s,end:e};
-        });
-        document.getElementById('surah-name').textContent=`${NAMES[id]} · ${verses.length} Ayat`;
-        anim={arabic:verses[0].text,trans:verses[0].trans,num:verses[0].num};
-        setProgress(100); setTimeout(()=>progWrap.classList.remove('on'),800);
-        setStatus(hasTms?'✓ Data dimuat sempurna. Klik Play!':'⚠ Qari ini belum punya data sinkronisasi.',false,hasTms);
-        if(!hasTms) statusEl.className='warn';
-        btnLoad.disabled=false; btnRec.disabled=false;
-    } catch(e){ setStatus('Error: '+e.message,true); progWrap.classList.remove('on'); btnLoad.disabled=false; }
-}
-
-async function toggleRec(){if(!isRec)await startRec();else stopRec();}
-async function startRec(){
-    chunks=[];recBlob=null;btnDl.style.display='none';btnDl.disabled=true;
-    try{
-        const vs=canvas.captureStream(FPS);
-        const ms=new MediaStream([...vs.getVideoTracks(),...destSt.stream.getAudioTracks()]);
-        const mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'video/webm';
-        mediaRec=new MediaRecorder(ms,{mimeType:mime,videoBitsPerSecond:8_000_000});
-        mediaRec.ondataavailable=e=>{if(e.data.size>0)chunks.push(e.data);};
-        mediaRec.onstop=finalRec; mediaRec.start(200);
-        isRec=true; btnRec.textContent='⏹ Stop Render'; btnRec.classList.add('recording');
-        recDot.classList.add('on'); setStatus('🔴 Merender... Jangan tutup tab ini.');
-    }catch(e){setStatus('Gagal: '+e.message,true);}
-}
-function stopRec(){
-    if(mediaRec?.state!=='inactive')mediaRec.stop();
-    isRec=false; btnRec.textContent='⏺ Render HD'; btnRec.classList.remove('recording');
-    recDot.classList.remove('on'); setStatus('Memproses video...');
-}
-function finalRec(){
-    recBlob=new Blob(chunks,{type:'video/webm'}); btnDl.disabled=false; btnDl.style.display='';
-    setStatus(`✓ Video ${mode==='portrait'?'9:16':'16:9'} HD selesai (${(recBlob.size/1024/1024).toFixed(1)} MB). Klik Simpan.`,false,true);
-}
-function downloadVideo(){
-    if(!recBlob)return;
-    const u=URL.createObjectURL(recBlob),a=document.createElement('a');
-    a.href=u; a.download=`murottal-S${selSurah.value}-${mode}-HD.webm`; a.click();
-    setTimeout(()=>URL.revokeObjectURL(u),5000);
-}
-function setStatus(msg,err=false,ok=false){statusEl.textContent=msg;statusEl.className=err?'err':ok?'ok':'';}
-function setProgress(p){progFill.style.width=p+'%';}
-
-ensureFonts().then(()=>requestAnimationFrame(renderFrame));
+initSurahList(); buildPresets(); applyMode('landscape'); fetchReciters();
+requestAnimationFrame(renderFrame);
 </script>
 </body>
 </html>
