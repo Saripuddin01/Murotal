@@ -175,6 +175,7 @@ audio{flex:1;min-width:0;height:44px}
   <div id="prog-wrap"><div id="prog-fill"></div></div>
   <div class="bar-row">
     <button class="btn btn-red" id="btn-rec" onclick="toggleRec()" disabled>⏺ Render HD</button>
+    <button class="btn btn-ghost" id="btn-pause" onclick="togglePause()" hidden>⏸ Jeda</button>
     <button class="btn btn-green" id="btn-dl" onclick="downloadVideo()" style="display:none">⬇ Simpan</button>
     <div id="status">Menunggu instruksi...</div>
   </div>
@@ -423,7 +424,7 @@ async function loadIntro(reciter) {
 }
 
 $('vid-upload').addEventListener('change', e => {
-  const files = Array.from(e.target.files).slice(0, 10); if (!files.length) return;
+  const files = Array.from(e.target.files).slice(0, MAX_VIDEOS); if (!files.length) return;
   clearActiveCards(); chosenIds.clear();
   useVideos(files.map(f => URL.createObjectURL(f)));
   setStatus(`✓ ${files.length} video dimuat.`, 'ok');
@@ -436,7 +437,7 @@ $('video-query').addEventListener('keydown', e => { if (e.key === 'Enter' && !$(
 
 function showVideoMessage(text) { $('video-message').textContent = text; }
 
-const PER_PAGE = 12, chosenIds = new Set();
+const PER_PAGE = 12, chosenIds = new Map(), MAX_VIDEOS = 30;
 let videoPage = 1, videoOrientation = 'landscape', foundVideos = null;
 
 function setOrientation(orientation) {
@@ -500,8 +501,19 @@ function createVideoCard(video) {
   return card;
 }
 
+function removeOnlineVideo(video, card) {
+  const url = chosenIds.get(video.id);
+  chosenIds.delete(video.id); card.classList.remove('active-preset');
+  const rest = vidList.filter(u => u !== url);
+  if (rest.length) useVideos(rest);
+  else { clearVidSlide(); activeVid.pause(); vidList = []; bgMode = 'image'; }
+  URL.revokeObjectURL(url);
+  showVideoMessage(rest.length ? `Video dilepas (${rest.length} video terpilih).` : 'Semua video dilepas.');
+}
+
 async function addOnlineVideo(video, card) {
-  if (card.dataset.busy || card.classList.contains('active-preset')) return;
+  if (card.dataset.busy) return;
+  if (bgMode === 'video' && chosenIds.has(video.id)) return removeOnlineVideo(video, card);
   const file = [video.videos.medium, video.videos.small, video.videos.tiny].find(f => f && f.url);
   if (!file) return showVideoMessage('Format video tidak didukung.');
   card.dataset.busy = '1'; showVideoMessage('Mengunduh video...');
@@ -510,9 +522,9 @@ async function addOnlineVideo(video, card) {
     if (!response.ok) throw new Error();
     const url = URL.createObjectURL(await response.blob());
     if (bgMode !== 'video') { clearActiveCards(); chosenIds.clear(); useVideos([url]); }
-    else if (vidList.length < 10) { vidList.push(url); if (vidList.length === 2) startVidSlide(); }
-    else return showVideoMessage('Maksimal 10 video.');
-    chosenIds.add(video.id); card.classList.add('active-preset');
+    else if (vidList.length < MAX_VIDEOS) { vidList.push(url); if (vidList.length === 2) startVidSlide(); }
+    else return showVideoMessage('Maksimal ' + MAX_VIDEOS + ' video.');
+    chosenIds.set(video.id, url); card.classList.add('active-preset');
     showVideoMessage(`✓ Video dipakai (${vidList.length} video).`);
   } catch (e) {
     showVideoMessage('Gagal mengunduh video. Coba video lain atau cek koneksi.');
@@ -727,6 +739,23 @@ async function loadSurah() {
   }
 }
 
+let recPaused = false, pausedAt = 0;
+
+function togglePause() {
+  if (!isRec) return;
+  const video = bgMode === 'video';
+  if (!recPaused) {
+    recPaused = true; pausedAt = performance.now();
+    mediaRec.pause(); player.pause(); introEl?.pause(); if (video) activeVid.pause();
+    $('btn-pause').textContent = '▶ Lanjut'; setStatus('⏸ Render dijeda.', 'warn');
+  } else {
+    recPaused = false; introUntil += performance.now() - pausedAt;
+    mediaRec.resume(); if (video) activeVid.play().catch(() => {});
+    if (introActive) { if (intro.url) introEl.play().catch(() => endIntro()); } else player.play().catch(() => {});
+    $('btn-pause').textContent = '⏸ Jeda'; setStatus('Merender... Biarkan tab tetap terbuka.');
+  }
+}
+
 function toggleRec() { if (isRec) stopRec(); else startRec(); }
 
 function startRec() {
@@ -739,7 +768,7 @@ function startRec() {
     mediaRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
     mediaRec.onstop = finishRec;
     mediaRec.start(200);
-    isRec = true; btnRec.textContent = '⏹ Stop'; btnRec.classList.add('recording'); $('rec-dot').classList.add('on');
+    isRec = true; $('btn-pause').hidden = false; btnRec.textContent = '⏹ Stop'; btnRec.classList.add('recording'); $('rec-dot').classList.add('on');
     recFrom = rangeFrom; recTo = rangeTo;
     $('ayah-from').disabled = $('ayah-to').disabled = true;
     player.pause(); pendingStart = true; curIdx = -1;
@@ -751,7 +780,7 @@ function startRec() {
 }
 
 function stopRec() {
-  isRec = false;
+  isRec = false; recPaused = false; $('btn-pause').hidden = true; $('btn-pause').textContent = '⏸ Jeda';
   if (mediaRec && mediaRec.state !== 'inactive') mediaRec.stop();
   introActive = false; introEl?.pause(); player.pause(); pendingStart = true;
   $('ayah-from').disabled = $('ayah-to').disabled = false;
