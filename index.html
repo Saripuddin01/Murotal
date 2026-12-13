@@ -756,6 +756,13 @@ function togglePause() {
   }
 }
 
+function restartBackground() {
+  if (bgMode === 'video' && vidList.length) useVideos(vidList.slice());
+  else if (bgMode === 'image' && bgImgList.length > 1) {
+    bgImgIdx = 0; bgCurImg = bgNxtImg = null; loadImgAt(0); startImgSlide();
+  }
+}
+
 function toggleRec() { if (isRec) stopRec(); else startRec(); }
 
 function startRec() {
@@ -771,6 +778,7 @@ function startRec() {
     isRec = true; $('btn-pause').hidden = false; btnRec.textContent = '⏹ Stop'; btnRec.classList.add('recording'); $('rec-dot').classList.add('on');
     recFrom = rangeFrom; recTo = rangeTo;
     $('ayah-from').disabled = $('ayah-to').disabled = true;
+    restartBackground();
     player.pause(); pendingStart = true; curIdx = -1;
     player.play().catch(e => { if (e.name !== 'AbortError') setStatus('Tekan Play untuk memulai audio.', 'warn'); });
     setStatus('Merender... Biarkan tab tetap terbuka.');
