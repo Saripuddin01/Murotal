@@ -195,7 +195,10 @@ const PRESETS = [
 ].map(([label,id]) => ({label, url:`https://images.unsplash.com/photo-${id}?w=1280&q=85`}));
 
 const $ = id => document.getElementById(id);
-const canvas = $('render-canvas'), ctx = canvas.getContext('2d');
+const canvas = $('render-canvas'), mainCtx = canvas.getContext('2d', {alpha:false});
+let ctx = mainCtx, lastFrame = 0, cacheTick = 0, textKey = '';
+const textLayer = document.createElement('canvas'), textCtx = textLayer.getContext('2d');
+document.fonts?.addEventListener('loadingdone', () => { textKey = ''; });
 const player = $('player'), statusEl = $('status');
 const btnLoad = $('btn-load'), btnRec = $('btn-rec'), btnDl = $('btn-dl');
 const selQari = $('reciter-select'), selSurah = $('surah-select');
@@ -557,7 +560,7 @@ function drawBackground() {
         if (vidCF >= 1) { prevVid.pause(); prevVid = null; }
       } else drawVid(activeVid, 1);
       if (bgCache.width !== W || bgCache.height !== H) { bgCache.width = W; bgCache.height = H; }
-      bgCacheCtx.drawImage(canvas, 0, 0); bgCacheOk = true;
+      if (!bgCacheOk || ++cacheTick % 6 === 0) { bgCacheCtx.drawImage(canvas, 0, 0); bgCacheOk = true; }
     } else if (bgCacheOk && bgCache.width === W) ctx.drawImage(bgCache, 0, 0);
     else { ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, W, H); }
     return true;
@@ -601,6 +604,8 @@ function initAudio() {
 
 function renderFrame(time) {
   requestAnimationFrame(renderFrame);
+  if (time - lastFrame < 1000 / FPS - 4) return;
+  lastFrame = time;
   if (introActive) {
     if (intro.url ? introEl.currentTime >= intro.to : performance.now() >= introUntil) endIntro();
   } else if (!player.paused && verses.length) {
@@ -638,7 +643,18 @@ function renderFrame(time) {
     textAlpha = Math.max(0, textAlpha - 0.07);
     if (textAlpha <= 0) { anim = fadeTarget; fadeTarget = null; }
   } else textAlpha = Math.min(1, textAlpha + 0.05);
-  if (!leadIn) { ctx.globalAlpha = textAlpha; drawVerse(anim.arabic, anim.trans, anim.num); ctx.globalAlpha = 1; }
+  if (!leadIn) { ctx.globalAlpha = textAlpha; drawVerseCached(); ctx.globalAlpha = 1; }
+}
+
+function drawVerseCached() {
+  const key = [anim.arabic, anim.trans, anim.num, mode, W, H, fontAr, szAr, colAr, posAr, fontTr, szTr, colTr, posTr].join('|');
+  if (key !== textKey) {
+    textKey = key;
+    if (textLayer.width !== W || textLayer.height !== H) { textLayer.width = W; textLayer.height = H; }
+    else textCtx.clearRect(0, 0, W, H);
+    ctx = textCtx; drawVerse(anim.arabic, anim.trans, anim.num); ctx = mainCtx;
+  }
+  ctx.drawImage(textLayer, 0, 0);
 }
 
 function getLines(text, maxW) {
@@ -751,7 +767,8 @@ async function loadSurah() {
 }
 
 let recPaused = false, pausedAt = 0, leadIn = false, leadTimer = null;
-const LEAD_IN_MS = 3000;
+const LEAD_IN_MS = 3000, RECORD_LEAD_IN = false;
+let recStarted = false;
 
 function togglePause() {
   if (!isRec || leadIn) return;
@@ -787,18 +804,23 @@ async function restartBackground() {
 
 function toggleRec() { if (isRec) stopRec(); else startRec(); }
 
+function startRecorder() {
+  const stream = new MediaStream([...canvas.captureStream(FPS).getVideoTracks(), ...destSt.stream.getAudioTracks()]);
+  const mime = ['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp8,opus','video/webm;codecs=vp9,opus','video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  mediaRec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:5000000});
+  mediaRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  mediaRec.onstop = finishRec;
+  mediaRec.start(200);
+  recStarted = true;
+}
+
 async function startRec() {
-  chunks = []; recBlob = null; btnDl.style.display = 'none';
+  chunks = []; recBlob = null; recStarted = false; btnDl.style.display = 'none';
   btnRec.disabled = true; setStatus('Menyiapkan video latar...');
   try {
     await restartBackground();
     audioCtx.resume();
-    const stream = new MediaStream([...canvas.captureStream(FPS).getVideoTracks(), ...destSt.stream.getAudioTracks()]);
-    const mime = ['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m => MediaRecorder.isTypeSupported(m));
-    mediaRec = new MediaRecorder(stream, {mimeType:mime, videoBitsPerSecond:8000000});
-    mediaRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
-    mediaRec.onstop = finishRec;
-    mediaRec.start(200);
+    if (RECORD_LEAD_IN) startRecorder();
     isRec = true; $('btn-pause').hidden = false; btnRec.textContent = '⏹ Stop'; btnRec.classList.add('recording'); $('rec-dot').classList.add('on');
     recFrom = rangeFrom; recTo = rangeTo;
     $('ayah-from').disabled = $('ayah-to').disabled = true;
@@ -806,9 +828,12 @@ async function startRec() {
     leadIn = true;
     leadTimer = setTimeout(() => {
       leadIn = false;
+      try { if (!recStarted) startRecorder(); }
+      catch (e) { stopRec(); return setStatus('Gagal merender: ' + e.message, 'err'); }
+      setStatus('Merender... Biarkan tab tetap terbuka.');
       player.play().catch(e => { if (e.name !== 'AbortError') setStatus('Tekan Play untuk memulai audio.', 'warn'); });
     }, LEAD_IN_MS);
-    setStatus('Merender... Biarkan tab tetap terbuka.');
+    setStatus('Menyiapkan... rekaman dimulai bersama audio.');
   } catch (e) {
     setStatus('Gagal merender: ' + e.message, 'err');
   } finally {
@@ -822,7 +847,7 @@ function stopRec() {
   introActive = false; introEl?.pause(); player.pause(); pendingStart = true;
   $('ayah-from').disabled = $('ayah-to').disabled = false;
   btnRec.textContent = '⏺ Render HD'; btnRec.classList.remove('recording'); $('rec-dot').classList.remove('on');
-  setStatus('Memproses video...');
+  setStatus(recStarted ? 'Memproses video...' : 'Render dibatalkan.');
 }
 
 function finishRec() {
