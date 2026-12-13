@@ -625,7 +625,7 @@ function renderFrame(time) {
 
   if (fadeTarget) fadeP = Math.min(1, fadeP + 0.08);
   ctx.globalAlpha = fadeTarget ? 1 - fadeP : 1;
-  drawVerse(anim.arabic, anim.trans, anim.num);
+  if (!leadIn) drawVerse(anim.arabic, anim.trans, anim.num);
   ctx.globalAlpha = 1;
   if (fadeTarget && fadeP >= 1) { anim = fadeTarget; fadeTarget = null; }
 }
@@ -739,10 +739,11 @@ async function loadSurah() {
   }
 }
 
-let recPaused = false, pausedAt = 0;
+let recPaused = false, pausedAt = 0, leadIn = false, leadTimer = null;
+const LEAD_IN_MS = 1500;
 
 function togglePause() {
-  if (!isRec) return;
+  if (!isRec || leadIn) return;
   const video = bgMode === 'video';
   if (!recPaused) {
     recPaused = true; pausedAt = performance.now();
@@ -780,7 +781,11 @@ function startRec() {
     $('ayah-from').disabled = $('ayah-to').disabled = true;
     restartBackground();
     player.pause(); pendingStart = true; curIdx = -1;
-    player.play().catch(e => { if (e.name !== 'AbortError') setStatus('Tekan Play untuk memulai audio.', 'warn'); });
+    leadIn = true;
+    leadTimer = setTimeout(() => {
+      leadIn = false;
+      player.play().catch(e => { if (e.name !== 'AbortError') setStatus('Tekan Play untuk memulai audio.', 'warn'); });
+    }, LEAD_IN_MS);
     setStatus('Merender... Biarkan tab tetap terbuka.');
   } catch (e) {
     setStatus('Gagal merender: ' + e.message, 'err');
@@ -788,7 +793,7 @@ function startRec() {
 }
 
 function stopRec() {
-  isRec = false; recPaused = false; $('btn-pause').hidden = true; $('btn-pause').textContent = '⏸ Jeda';
+  isRec = false; recPaused = false; clearTimeout(leadTimer); leadIn = false; $('btn-pause').hidden = true; $('btn-pause').textContent = '⏸ Jeda';
   if (mediaRec && mediaRec.state !== 'inactive') mediaRec.stop();
   introActive = false; introEl?.pause(); player.pause(); pendingStart = true;
   $('ayah-from').disabled = $('ayah-to').disabled = false;
