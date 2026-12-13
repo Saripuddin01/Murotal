@@ -204,6 +204,8 @@ let mode = 'landscape', W = 1280, H = 720, bgDim = 0.6;
 let fontAr, szAr, colAr, posAr, fontTr, szTr, colTr, posTr;
 let verses = [], curIdx = -1, loadedSurah = 1;
 const BISMILLAH = {num:0, text:'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', trans:'Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.'};
+let textAlpha = 1, bgCacheOk = false;
+const bgCache = document.createElement('canvas'), bgCacheCtx = bgCache.getContext('2d');
 let rangeFrom = 1, rangeTo = 1, stopAt = null, pendingStart = false;
 let intro = null, introEl = null, introActive = false, introUntil = 0, recFrom = 1, recTo = 1;
 let anim = {arabic:'',trans:'',num:0}, fadeTarget = null, fadeP = 1, stars = [];
@@ -333,6 +335,7 @@ function removeThumb(i) {
 }
 
 function useVideos(urls) {
+  bgCacheOk = false;
   clearImgSlide(); clearVidSlide();
   bgImgList = []; renderThumbs();
   bgMode = 'video'; vidList = urls; vidIdx = 0; prevVid = null; vidCF = 1;
@@ -546,12 +549,17 @@ function drawImg(img, alpha) { if (img.naturalWidth) drawCover(img, img.naturalW
 
 function drawBackground() {
   if (bgMode === 'video' && vidList.length) {
-    ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, W, H);
-    if (prevVid) {
-      drawVid(prevVid, 1); drawVid(activeVid, vidCF);
-      vidCF = Math.min(1, vidCF + 0.02);
-      if (vidCF >= 1) { prevVid.pause(); prevVid = null; }
-    } else drawVid(activeVid, 1);
+    if (activeVid.readyState >= 2) {
+      ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, W, H);
+      if (prevVid) {
+        drawVid(prevVid, 1); drawVid(activeVid, vidCF);
+        vidCF = Math.min(1, vidCF + 0.02);
+        if (vidCF >= 1) { prevVid.pause(); prevVid = null; }
+      } else drawVid(activeVid, 1);
+      if (bgCache.width !== W || bgCache.height !== H) { bgCache.width = W; bgCache.height = H; }
+      bgCacheCtx.drawImage(canvas, 0, 0); bgCacheOk = true;
+    } else if (bgCacheOk && bgCache.width === W) ctx.drawImage(bgCache, 0, 0);
+    else { ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, W, H); }
     return true;
   }
   if (bgMode === 'image' && bgCurImg) {
@@ -625,11 +633,12 @@ function renderFrame(time) {
     }
   }
 
-  if (fadeTarget) fadeP = Math.min(1, fadeP + 0.08);
-  ctx.globalAlpha = fadeTarget ? 1 - fadeP : 1;
-  if (!leadIn) drawVerse(anim.arabic, anim.trans, anim.num);
-  ctx.globalAlpha = 1;
-  if (fadeTarget && fadeP >= 1) { anim = fadeTarget; fadeTarget = null; }
+  if (leadIn) textAlpha = 0;
+  else if (fadeTarget) {
+    textAlpha = Math.max(0, textAlpha - 0.07);
+    if (textAlpha <= 0) { anim = fadeTarget; fadeTarget = null; }
+  } else textAlpha = Math.min(1, textAlpha + 0.05);
+  if (!leadIn) { ctx.globalAlpha = textAlpha; drawVerse(anim.arabic, anim.trans, anim.num); ctx.globalAlpha = 1; }
 }
 
 function getLines(text, maxW) {
@@ -742,7 +751,7 @@ async function loadSurah() {
 }
 
 let recPaused = false, pausedAt = 0, leadIn = false, leadTimer = null;
-const LEAD_IN_MS = 2000;
+const LEAD_IN_MS = 3000;
 
 function togglePause() {
   if (!isRec || leadIn) return;
