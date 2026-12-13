@@ -365,7 +365,9 @@ player.addEventListener('ended', () => finishRange());
 
 function useIntro() { return !!intro && !(loadedSurah === 1 && rangeFrom === 1); }
 
-function showVerse(v) { fadeTarget = {arabic:v.text, trans:v.trans, num:v.num}; fadeP = 0; }
+function showVerse(v) {
+  if (!fadeTarget && anim.arabic === v.text) return;
+  fadeTarget = {arabic:v.text, trans:v.trans, num:v.num}; fadeP = 0; }
 
 function beginReading() {
   pendingStart = false; curIdx = -1;
@@ -740,7 +742,7 @@ async function loadSurah() {
 }
 
 let recPaused = false, pausedAt = 0, leadIn = false, leadTimer = null;
-const LEAD_IN_MS = 1500;
+const LEAD_IN_MS = 2000;
 
 function togglePause() {
   if (!isRec || leadIn) return;
@@ -757,18 +759,30 @@ function togglePause() {
   }
 }
 
-function restartBackground() {
-  if (bgMode === 'video' && vidList.length) useVideos(vidList.slice());
-  else if (bgMode === 'image' && bgImgList.length > 1) {
+function waitUntil(test, ms) {
+  return new Promise(resolve => {
+    const end = performance.now() + ms;
+    (function tick() { if (test() || performance.now() > end) resolve(); else setTimeout(tick, 50); })();
+  });
+}
+
+async function restartBackground() {
+  if (bgMode === 'video' && vidList.length) {
+    useVideos(vidList.slice());
+    await waitUntil(() => activeVid.readyState >= 3 && activeVid.currentTime > 0.05, 8000);
+  } else if (bgMode === 'image' && bgImgList.length > 1) {
     bgImgIdx = 0; bgCurImg = bgNxtImg = null; loadImgAt(0); startImgSlide();
+    await waitUntil(() => bgCurImg, 4000);
   }
 }
 
 function toggleRec() { if (isRec) stopRec(); else startRec(); }
 
-function startRec() {
+async function startRec() {
   chunks = []; recBlob = null; btnDl.style.display = 'none';
+  btnRec.disabled = true; setStatus('Menyiapkan video latar...');
   try {
+    await restartBackground();
     audioCtx.resume();
     const stream = new MediaStream([...canvas.captureStream(FPS).getVideoTracks(), ...destSt.stream.getAudioTracks()]);
     const mime = ['video/mp4;codecs=avc1,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m => MediaRecorder.isTypeSupported(m));
@@ -779,7 +793,6 @@ function startRec() {
     isRec = true; $('btn-pause').hidden = false; btnRec.textContent = '⏹ Stop'; btnRec.classList.add('recording'); $('rec-dot').classList.add('on');
     recFrom = rangeFrom; recTo = rangeTo;
     $('ayah-from').disabled = $('ayah-to').disabled = true;
-    restartBackground();
     player.pause(); pendingStart = true; curIdx = -1;
     leadIn = true;
     leadTimer = setTimeout(() => {
@@ -789,6 +802,8 @@ function startRec() {
     setStatus('Merender... Biarkan tab tetap terbuka.');
   } catch (e) {
     setStatus('Gagal merender: ' + e.message, 'err');
+  } finally {
+    btnRec.disabled = false;
   }
 }
 
